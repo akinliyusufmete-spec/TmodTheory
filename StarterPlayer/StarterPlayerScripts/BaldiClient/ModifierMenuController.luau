@@ -397,8 +397,6 @@ function ModifierMenuController.init(ctx)
 
 		local list = child(panel, "List", GUI_NAME .. ".Panel", "GuiObject")
 		if list then
-			-- card sizes in pixels from the list width (see ModifierPanelGrid)
-			require(script.Parent:WaitForChild("ModifierPanelGrid")).attach(list)
 			buildCards(list)
 		end
 		totalBonus = child(panel, "TotalBonus", GUI_NAME .. ".Panel", "TextLabel")

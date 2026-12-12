@@ -28,7 +28,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ModifierConfig = require(ReplicatedStorage:WaitForChild("BaldiShared"):WaitForChild("ModifierConfig"))
 local Theme = require(script.Parent:WaitForChild("ModifierPanelTheme"))
-local Grid = require(script.Parent:WaitForChild("ModifierPanelGrid"))
 
 local ModifierPanelBuilder = {}
 
@@ -388,12 +387,26 @@ local function buildList(panel, top, bottom)
 		Parent = list,
 	})
 
-	-- cell sizes are worked out in pixels by ModifierPanelGrid (it reads these)
-	layout:SetAttribute("Columns", grid.COLUMNS)
-	layout:SetAttribute("NarrowColumns", grid.NARROW_COLUMNS)
-	layout:SetAttribute("NarrowBelowPx", grid.NARROW_BELOW_PX)
-	layout:SetAttribute("CardAspect", ASPECT)
-	Grid.attach(list)
+	-- cells are a fraction of the list's width, and the UIAspectRatioConstraint
+	-- inside the grid keeps every card at CARD_ASPECT. Both are plain
+	-- properties, so a copy of this GUI saved into StarterGui keeps working.
+	make("UIAspectRatioConstraint", {
+		AspectRatio = ASPECT,
+		DominantAxis = Enum.DominantAxis.Width,
+		Parent = layout,
+	})
+	local function setColumns(columns)
+		local gap = grid.GAP_PX * (columns - 1) / columns
+		layout.CellSize = UDim2.new(1 / columns, -math.ceil(gap), 0, 0)
+	end
+	setColumns(grid.COLUMNS)
+	-- narrow screens get fewer columns (only while this builder's copy is live)
+	list:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		local width = list.AbsoluteSize.X
+		if width > 0 then
+			setColumns(width < grid.NARROW_BELOW_PX and grid.NARROW_COLUMNS or grid.COLUMNS)
+		end
+	end)
 
 	-- cards the controller clones in later get the hover outline too
 	list.ChildAdded:Connect(function(object)
