@@ -93,6 +93,17 @@ Theme.TEXT = {
 	tick = "✓",
 }
 
+-- ----------------------------------------------------------------- images
+-- Set an id to use an image instead of text (the image is fitted into the
+-- same box, keeping its proportions). Set it to nil to go back to text.
+
+Theme.IMAGES = {
+	title = "rbxassetid://86760887027822", -- "Modifiers" heading
+	start = "rbxassetid://91403260854458",
+	clear = "rbxassetid://135431726654157",
+	back = "rbxassetid://130909129457721",
+}
+
 -- ----------------------------------------------------------------- layout
 
 Theme.PANEL = {

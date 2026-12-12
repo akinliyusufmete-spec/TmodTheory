@@ -98,7 +98,27 @@ local function label(props)
 	return object
 end
 
+-- an image in place of a text button / label, fitted into the same box
+local function imageButton(props)
+	return make("ImageButton", {
+		Name = props.Name,
+		AutoButtonColor = true,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Image = props.Image,
+		ScaleType = Enum.ScaleType.Fit,
+		AnchorPoint = props.AnchorPoint or Vector2.zero,
+		Position = props.Position,
+		Size = props.Size,
+		ZIndex = props.ZIndex or Z_CONTENT,
+		Parent = props.Parent,
+	})
+end
+
 local function button(props)
+	if props.Image then
+		return imageButton(props)
+	end
 	return make("TextButton", {
 		Name = props.Name,
 		AutoButtonColor = true,
@@ -405,16 +425,29 @@ end
 
 local function buildHeader(panel, height)
 	local pad = Theme.PANEL.PADDING_PX
-	label({
-		Name = "Heading",
-		Text = TEXT.title,
-		Color = COLORS.ink,
-		Font = FONTS.heading,
-		MaxText = Theme.PANEL.TITLE_TEXT_MAX,
-		Position = UDim2.new(0, pad * 2, 0, pad / 2),
-		Size = UDim2.new(1, -pad * 4, height * 0.55, -pad / 2),
-		Parent = panel,
-	})
+	if Theme.IMAGES.title then
+		make("ImageLabel", {
+			Name = "Heading",
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Image = Theme.IMAGES.title,
+			ScaleType = Enum.ScaleType.Fit,
+			Position = UDim2.new(0, pad * 2, 0, pad / 2),
+			Size = UDim2.new(1, -pad * 4, height * 0.55, -pad / 2),
+			Parent = panel,
+		})
+	else
+		label({
+			Name = "Heading",
+			Text = TEXT.title,
+			Color = COLORS.ink,
+			Font = FONTS.heading,
+			MaxText = Theme.PANEL.TITLE_TEXT_MAX,
+			Position = UDim2.new(0, pad * 2, 0, pad / 2),
+			Size = UDim2.new(1, -pad * 4, height * 0.55, -pad / 2),
+			Parent = panel,
+		})
+	end
 	label({
 		Name = "Subtitle",
 		Text = TEXT.subtitle,
@@ -459,9 +492,9 @@ local function buildFooter(panel, height)
 
 	-- right to left: Start, Clear, Back
 	local order = {
-		{ name = "StartButton", text = TEXT.start, color = COLORS.startButton },
-		{ name = "ClearButton", text = TEXT.clear, color = COLORS.clearButton },
-		{ name = "BackButton", text = TEXT.back, color = COLORS.backButton },
+		{ name = "StartButton", text = TEXT.start, color = COLORS.startButton, image = Theme.IMAGES.start },
+		{ name = "ClearButton", text = TEXT.clear, color = COLORS.clearButton, image = Theme.IMAGES.clear },
+		{ name = "BackButton", text = TEXT.back, color = COLORS.backButton, image = Theme.IMAGES.back },
 	}
 	for i, spec in ipairs(order) do
 		local step = i - 1
@@ -469,12 +502,15 @@ local function buildFooter(panel, height)
 			Name = spec.name,
 			Text = spec.text,
 			Color = spec.color,
+			Image = spec.image,
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(UDim.new(1 - step * b.WIDTH_SCALE, -pad - step * b.GAP_PX), centreY),
 			Size = UDim2.new(UDim.new(b.WIDTH_SCALE, 0), buttonH),
 			Parent = panel,
 		})
-		stroke(COLORS.buttonStroke, b.STROKE_PX).Parent = made
+		if not spec.image then
+			stroke(COLORS.buttonStroke, b.STROKE_PX).Parent = made
+		end
 	end
 
 	-- TotalBonus fills what's left of the row, left of the buttons
