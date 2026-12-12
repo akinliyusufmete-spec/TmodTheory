@@ -96,12 +96,13 @@ Theme.TEXT = {
 -- ----------------------------------------------------------------- images
 -- Set an id to use an image instead of text (the image is fitted into the
 -- same box, keeping its proportions). Set it to nil to go back to text.
+-- Use the Image id, not the Decal id: a Decal id shows up blank.
 
 Theme.IMAGES = {
-	title = "rbxassetid://86760887027822", -- "Modifiers" heading
-	start = "rbxassetid://91403260854458",
-	clear = "rbxassetid://135431726654157",
-	back = "rbxassetid://130909129457721",
+	title = "rbxassetid://117526261024190", -- "Modifiers" heading
+	start = "rbxassetid://91287384003326",
+	clear = "rbxassetid://106448962364112",
+	back = "rbxassetid://119394385280841",
 }
 
 -- ----------------------------------------------------------------- layout
