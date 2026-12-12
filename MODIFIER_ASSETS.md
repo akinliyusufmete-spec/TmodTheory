@@ -16,7 +16,9 @@ Every ScreenGui below must have **`ResetOnSpawn = false`**, like your other scre
 
 ## 1. The Modifier panel — `StarterGui.ModifiersGui`
 
-Opens when a player who has unlocked modifiers presses Play for a Classic run. Until it exists, Play just starts a normal run, and a warning is logged.
+Opens when a player who has unlocked modifiers presses Play for a Classic run.
+
+**You don't have to build this one.** When `StarterGui` has no `ModifiersGui`, the client builds a default panel in code (`BaldiClient.ModifierPanelBuilder`) that follows the contract below exactly. Its whole look (colours, fonts, sizes, corner radii, wording, columns) is in **`BaldiClient.ModifierPanelTheme`**, so restyling it means editing that one file. To hand-build it in Studio instead, playtest, copy `PlayerGui.ModifiersGui`, stop, paste it into `StarterGui` and edit it there: a `ModifiersGui` in `StarterGui` always wins over the built one. Setting `BUILD_IF_MISSING = false` in the theme brings back the old behaviour, where Play just starts a normal run (with a warning) until a hand-made panel exists.
 
 | Path | Class | Notes |
 |---|---|---|

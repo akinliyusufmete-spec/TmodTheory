@@ -6,8 +6,9 @@
 	requestStart opens it instead of starting straight away; its Start button
 	hands the picked set back through the onStart callback. The GUI contract
 	(every name looked up here) is MODIFIER_ASSETS.md section 1. This never
-	builds or styles UI: it fills text, clones CardTemplate, and shows/hides
-	each card's `Selected`.
+	styles UI: it fills text, clones CardTemplate, and shows/hides each card's
+	`Selected`. When StarterGui has no ModifiersGui, ModifierPanelBuilder builds
+	a default one to the same contract (its look is all in ModifierPanelTheme).
 
 	Public:
 	  isUnlocked()             the server said this player may pick modifiers
@@ -26,6 +27,7 @@
 ]]
 
 local GuiService = game:GetService("GuiService")
+local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -369,7 +371,16 @@ function ModifierMenuController.init(ctx)
 
 	local function setup()
 		playerGui = ctx.player:WaitForChild("PlayerGui")
-		gui = ModifierAssets.gui(playerGui, GUI_NAME, GUI_WAIT)
+		gui = playerGui:FindFirstChild(GUI_NAME)
+		if not gui and not StarterGui:FindFirstChild(GUI_NAME) then
+			-- no hand-made panel: build the default one (ModifierPanelBuilder,
+			-- styled by ModifierPanelTheme) unless the theme turned that off
+			local Theme = require(script.Parent:WaitForChild("ModifierPanelTheme"))
+			if Theme.BUILD_IF_MISSING then
+				gui = require(script.Parent:WaitForChild("ModifierPanelBuilder")).build(playerGui)
+			end
+		end
+		gui = gui or ModifierAssets.gui(playerGui, GUI_NAME, GUI_WAIT)
 		if not gui then
 			return -- ModifierAssets already warned; Play starts a normal run
 		end
