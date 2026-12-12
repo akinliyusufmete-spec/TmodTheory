@@ -367,18 +367,26 @@ local function buildList(panel, top, bottom)
 		Parent = list,
 	})
 
-	-- cell size in pixels from the list's width, so every card keeps CARD_ASPECT
-	local function resize()
-		local width = list.AbsoluteSize.X - grid.SCROLLBAR_PX - 4
-		if width <= 0 then
-			return
-		end
-		local columns = width < grid.NARROW_BELOW_PX and grid.NARROW_COLUMNS or grid.COLUMNS
-		local cellW = math.floor((width - grid.GAP_PX * (columns - 1)) / columns)
-		layout.CellSize = UDim2.fromOffset(cellW, math.floor(cellW / ASPECT))
+	-- cells are a fraction of the list's width, and the UIAspectRatioConstraint
+	-- inside the grid keeps every card at CARD_ASPECT. Both are plain
+	-- properties, so a copy of this GUI saved into StarterGui keeps working.
+	make("UIAspectRatioConstraint", {
+		AspectRatio = ASPECT,
+		DominantAxis = Enum.DominantAxis.Width,
+		Parent = layout,
+	})
+	local function setColumns(columns)
+		local gap = grid.GAP_PX * (columns - 1) / columns
+		layout.CellSize = UDim2.new(1 / columns, -math.ceil(gap), 0, 0)
 	end
-	list:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
-	resize()
+	setColumns(grid.COLUMNS)
+	-- narrow screens get fewer columns (only while this builder's copy is live)
+	list:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		local width = list.AbsoluteSize.X
+		if width > 0 then
+			setColumns(width < grid.NARROW_BELOW_PX and grid.NARROW_COLUMNS or grid.COLUMNS)
+		end
+	end)
 
 	-- cards the controller clones in later get the hover outline too
 	list.ChildAdded:Connect(function(object)
