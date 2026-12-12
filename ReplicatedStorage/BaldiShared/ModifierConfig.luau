@@ -120,6 +120,7 @@ ModifierConfig.LIST = {
 		HIT_DISTANCE = 3, -- studs: closer than this = it caught you
 		INVERT_SECONDS = 10, -- movement is inverted this long after a hit
 		RESPAWN_SECONDS = 5, -- the clone comes back this long after a hit
+		NEGATIVE_OUTLINE = false, -- true: inverted outline on the clone, drawn through walls too
 	},
 	EvilTheory = {
 		name = "EVIL Theory",

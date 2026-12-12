@@ -23,10 +23,14 @@
 	    animations would show nothing. A stray part that isn't jointed to the
 	    root is anchored on its own so it can't fall away.
 	  - CanCollide / CanTouch / CanQuery off (the camera never pops on it)
-	  - colours inverted: parts, decals, textures, BodyColors, and the tint
-	    of Shirt / Pants / ShirtGraphic (a tint can only darken, so clothing
-	    comes out as dark as its tint inverts to — white tint becomes black,
-	    which reads as the "shadow" version of you)
+	  - colours inverted with BaldiShared.ColorInverter: every BasePart and
+	    BodyColors, including parts that load in later. Clothing, decals,
+	    SurfaceAppearance and textured MeshParts keep their colours (their
+	    tints multiply with a texture, so inverting white would make them
+	    black). Works for any character model.
+	  - optional "negative" outline (NEGATIVE_OUTLINE in ModifierConfig): a
+	    Highlight with an inverted outline drawn on top of everything, so it
+	    also shows the clone through walls
 
 	Movement inversion wraps the default PlayerModule's ControlModule:
 	  1. ControlModule.moveFunction(player, moveVector, relativeToCamera) is
@@ -42,6 +46,9 @@
 
 local RunService = game:GetService("RunService")
 local ContextActionService = game:GetService("ContextActionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local ColorInverter = require(ReplicatedStorage:WaitForChild("BaldiShared"):WaitForChild("ColorInverter"))
 
 local StillYou = {}
 
@@ -60,10 +67,6 @@ local controls = nil
 local state = nil
 
 -- ---------- helpers ----------
-
-local function invertColor(color)
-	return Color3.new(1 - color.R, 1 - color.G, 1 - color.B)
-end
 
 local function characterParts(player)
 	local character = player.Character
@@ -159,10 +162,11 @@ local function destroyClone(s)
 	for _, animation in pairs(clone.animations) do
 		animation:Destroy()
 	end
+	clone.uninvert()
 	clone.model:Destroy()
 end
 
-local function stripAndInvert(model, root)
+local function strip(model, root)
 	for _, item in ipairs(model:GetDescendants()) do
 		if
 			item:IsA("LuaSourceContainer")
@@ -178,28 +182,11 @@ local function stripAndInvert(model, root)
 			item.CanTouch = false
 			item.CanQuery = false
 			item.Massless = true
-			item.Color = invertColor(item.Color)
-		elseif item:IsA("Decal") then -- Texture is a Decal subclass
-			item.Color3 = invertColor(item.Color3)
-		elseif item:IsA("BodyColors") then
-			item.HeadColor3 = invertColor(item.HeadColor3)
-			item.TorsoColor3 = invertColor(item.TorsoColor3)
-			item.LeftArmColor3 = invertColor(item.LeftArmColor3)
-			item.RightArmColor3 = invertColor(item.RightArmColor3)
-			item.LeftLegColor3 = invertColor(item.LeftLegColor3)
-			item.RightLegColor3 = invertColor(item.RightLegColor3)
-		elseif item:IsA("Clothing") or item:IsA("ShirtGraphic") then
-			item.Color3 = invertColor(item.Color3)
-		elseif item:IsA("SurfaceAppearance") then
-			-- newer engines expose a tint on SurfaceAppearance; skip if not
-			pcall(function()
-				item.Color = invertColor(item.Color)
-			end)
 		end
 	end
 end
 
-local function buildClone(character)
+local function buildClone(character, def)
 	local wasArchivable = character.Archivable
 	character.Archivable = true
 	local ok, model = pcall(function()
@@ -217,7 +204,11 @@ local function buildClone(character)
 		return nil
 	end
 
-	stripAndInvert(model, root)
+	strip(model, root)
+	local uninvert = ColorInverter.bind(model)
+	if def.NEGATIVE_OUTLINE then
+		ColorInverter.highlight(model) -- destroyed with the model
+	end
 
 	-- keep the Humanoid for clothing + Animator, but make it inert
 	pcall(function()
@@ -252,6 +243,7 @@ local function buildClone(character)
 	return {
 		model = model,
 		root = root,
+		uninvert = uninvert,
 		animator = animator,
 		pivotOffset = pivotOffset,
 		tracks = {}, -- [AnimationId] = AnimationTrack, or false if it failed to load
@@ -532,7 +524,7 @@ function StillYou.step(env, _dt)
 		if not character or now < s.nextBuildAt then
 			return
 		end
-		s.clone = buildClone(character)
+		s.clone = buildClone(character, def)
 		if not s.clone then
 			s.nextBuildAt = now + REBUILD_RETRY
 			return
