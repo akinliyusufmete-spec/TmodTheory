@@ -392,6 +392,7 @@ local function buildList(panel, top, bottom)
 	-- properties, so a copy of this GUI saved into StarterGui keeps working.
 	make("UIAspectRatioConstraint", {
 		AspectRatio = ASPECT,
+		AspectType = Enum.AspectType.ScaleWithParentSize, -- the default (FitWithinMaxSize) squashes cells to 0
 		DominantAxis = Enum.DominantAxis.Width,
 		Parent = layout,
 	})
