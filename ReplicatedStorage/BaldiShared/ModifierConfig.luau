@@ -34,6 +34,7 @@ ModifierConfig.NPC_MULT_CAP = 5
 
 ModifierConfig.RANDOMIZER_MAX = 66
 ModifierConfig.UNLOCK_BADGE = "TMOD_THEORY" -- key in GameConfig.BADGES.LIST
+ModifierConfig.UNLOCK_IN_STUDIO = true -- Studio playtests always have modifiers unlocked (live servers never do)
 ModifierConfig.MODES = { CLASSIC = true } -- modes that accept modifiers
 
 -- the order the panel lists them in
