@@ -105,7 +105,10 @@ Every **PostEffect** inside, such as ColorCorrectionEffect, is cloned into Light
 | `CatchSound` | Sound | plays when the turtle catches you |
 
 ### Folders that need nothing
-`Frenzy`, `Toji`, `SeeMoon`, `StillYou`, `EvilTheory`, `Randomizer` and `SummerClasses` use no assets, so these folders can be skipped. `StillYou` and `EvilTheory` clone existing characters, and the others are code only.
+### `Modifiers.StillYou` (optional)
+The duplicate is drawn in its own ViewportFrame. A **Sky** put here becomes that ViewportFrame's environment (its reflections and environment light), so give it inverted skybox images for the inverted look. Without one, the place's own Lighting Sky is used. The ViewportFrame's Ambient, LightColor and LightDirection are `VIEW_*` in `ModifierConfig.StillYou`.
+
+`Frenzy`, `Toji`, `SeeMoon`, `EvilTheory`, `Randomizer` and `SummerClasses` use no assets, so these folders can be skipped. `EvilTheory` clones existing characters, and the others are code only.
 
 ---
 

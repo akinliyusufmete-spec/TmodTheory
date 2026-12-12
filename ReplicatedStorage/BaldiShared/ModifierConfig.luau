@@ -120,6 +120,11 @@ ModifierConfig.LIST = {
 		HIT_DISTANCE = 3, -- studs: closer than this = it caught you
 		INVERT_SECONDS = 10, -- movement is inverted this long after a hit
 		RESPAWN_SECONDS = 5, -- the clone comes back this long after a hit
+		-- the clone is drawn in its own ViewportFrame, lit separately from the world
+		VIEW_AMBIENT = Color3.fromRGB(150, 150, 150), -- ViewportFrame.Ambient
+		VIEW_LIGHT_COLOR = Color3.fromRGB(255, 255, 255), -- ViewportFrame.LightColor
+		VIEW_LIGHT_DIRECTION = Vector3.new(0, 1, 0), -- pointing UP: lit from below, opposite to the world
+		HIDE_BEHIND_WALLS = true, -- false: the clone shows through walls
 	},
 	EvilTheory = {
 		name = "EVIL Theory",
