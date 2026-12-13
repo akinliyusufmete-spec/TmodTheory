@@ -75,6 +75,11 @@ function CosmeticState.init(ctx)
 		return Cosmetics.isOwned(Cosmetics.byId(id), owned)
 	end
 
+	-- true while a worn accessory takes a charm (`charms = true`)
+	function self.charmSlotOpen()
+		return Cosmetics.charmHolder(equipped, owned) ~= nil
+	end
+
 	-- fire callback now is the caller's job; this just registers for changes
 	function self.onChanged(callback)
 		table.insert(listeners, callback)

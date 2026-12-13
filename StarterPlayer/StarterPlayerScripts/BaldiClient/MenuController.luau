@@ -792,7 +792,19 @@ function MenuController.init(ctx)
 		local function refresh()
 			local owned = cosmeticState.isOwned(cosmetic.id)
 			local equipped = cosmeticState.getEquippedId(cosmetic.target) == cosmetic.id
-			if equipped then
+			local needsChain = cosmetic.charm and not cosmeticState.charmSlotOpen()
+			if cosmetic.badge and not owned then
+				-- earned, not sold
+				priceLabel.Text = cosmetic.unlock or "Badge reward"
+				priceLabel.TextColor3 = INK_DIM
+				setButtonText(action, "LOCKED")
+				fx.setButtonColor(action, "cyan")
+			elseif needsChain and owned then
+				priceLabel.Text = equipped and "Equipped" or "Owned"
+				priceLabel.TextColor3 = INK_DIM
+				setButtonText(action, "NEEDS CHAIN")
+				fx.setButtonColor(action, "cyan")
+			elseif equipped then
 				priceLabel.Text = "Equipped"
 				priceLabel.TextColor3 = INK_GREEN
 				setButtonText(action, "EQUIPPED")
@@ -819,6 +831,9 @@ function MenuController.init(ctx)
 		action.Activated:Connect(function()
 			if cosmeticState.getEquippedId(cosmetic.target) == cosmetic.id then
 				return -- already wearing it
+			end
+			if cosmetic.badge and not cosmeticState.isOwned(cosmetic.id) then
+				return -- unlocked by a badge, not sold
 			end
 			sounds.play("click")
 			if cosmeticState.isOwned(cosmetic.id) then

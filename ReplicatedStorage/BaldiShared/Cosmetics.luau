@@ -44,8 +44,8 @@ function Cosmetics.isOwned(cosmetic, ownedSet)
 	if not cosmetic then
 		return false
 	end
-	if cosmetic.default or (cosmetic.price or 0) <= 0 then
-		return true
+	if cosmetic.default or (not cosmetic.badge and (cosmetic.price or 0) <= 0) then
+		return true -- free; badge cosmetics are only owned once unlocked
 	end
 	return ownedSet ~= nil and ownedSet[cosmetic.id] == true
 end
@@ -148,6 +148,28 @@ function Cosmetics.wornAccessories(equippedMap, ownedSet)
 		end
 	end
 	return worn
+end
+
+-- ---------- charms ----------
+
+-- The worn accessory that takes a charm (`charms = true`), or nil: a charm
+-- slot is only open while one is worn.
+function Cosmetics.charmHolder(equippedMap, ownedSet)
+	for _, cosmetic in ipairs(Cosmetics.wornAccessories(equippedMap, ownedSet)) do
+		if cosmetic.charms then
+			return cosmetic
+		end
+	end
+	return nil
+end
+
+-- The tip model name the worn chain should carry ("" for none).
+function Cosmetics.charmTip(equippedMap, ownedSet)
+	if not Cosmetics.charmHolder(equippedMap, ownedSet) then
+		return ""
+	end
+	local charm = Cosmetics.equippedFor("CHARM", equippedMap, ownedSet)
+	return (charm and type(charm.charm) == "string") and charm.charm or ""
 end
 
 return Cosmetics

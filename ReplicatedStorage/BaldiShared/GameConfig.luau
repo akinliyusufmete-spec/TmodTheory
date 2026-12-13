@@ -222,7 +222,17 @@ GameConfig.ITEM_SPAWNER = {
 -- add it to the Accessories page's `targets`, and give it a free default.
 --
 -- An accessory with a ChainAnchor Attachment in its Handle gets a simulated,
--- swinging chain on every client (BaldiClient.ChainManager).
+-- swinging chain on every client (BaldiClient.ChainManager). Give its
+-- cosmetic `charms = true` and it takes a CHARM.
+--
+-- CHARM cosmetics hang from the bottom of a worn chain. They add:
+--   charm       the name of a Model in ReplicatedStorage.ChainTips (PrimaryPart
+--               set, pivot where it hooks onto the last link)
+--   badge       optional: a GameConfig.BADGES.LIST key. The charm isn't sold;
+--               earning that badge unlocks it (leave `price` out)
+--   unlock      optional: the "how to get it" line shown on a locked card
+-- A charm can only be equipped while an accessory with `charms = true` is
+-- worn. The free `default` charm means everyone always has one.
 --
 -- NOTEBOOK skins are image-based and are tinted by the notebook's TYPE color
 -- (red/blue/green/purple) so the "which minigame" cue is preserved — make that
@@ -241,7 +251,7 @@ GameConfig.SHOP = {
 		{ id = "consumables", label = "Consumables", targets = { "BSODA", "ZESTY", "ALARM", "SCISSORS" } },
 		{ id = "coins",       label = "Coins",       targets = { "NICKEL" } },
 		{ id = "notebooks",   label = "Notebooks",   targets = { "NOTEBOOK" } },
-		{ id = "accessories", label = "Accessories", targets = { "ACCESSORY" } },
+		{ id = "accessories", label = "Accessories", targets = { "ACCESSORY", "CHARM" } },
 	},
 	-- section header for targets that aren't in ITEMS (ITEMS targets use their
 	-- own displayName)
@@ -249,6 +259,7 @@ GameConfig.SHOP = {
 		NICKEL = "Nickel",
 		NOTEBOOK = "Notebook",
 		ACCESSORY = "Accessory",
+		CHARM = "Charm",
 	},
 	-- ReplicatedStorage folder that holds the Accessory instances named by
 	-- ACCESSORY cosmetics' `accessory` field (kept in the place, not in Rojo)
@@ -305,7 +316,15 @@ GameConfig.COSMETICS = {
 	-- ============ Accessories ============
 	-- `accessory` = the Accessory's name in ReplicatedStorage.Accessories
 	{ id = "accessory_none",  target = "ACCESSORY", displayName = "None",  description = "Travel light.",              price = 0,   color = { 235, 235, 230 }, image = "", default = true },
-	{ id = "accessory_chain", target = "ACCESSORY", displayName = "Chain", description = "Swings when you run. Drip.", price = 250, color = { 185, 185, 195 }, image = "", accessory = "Chain" },
+	{ id = "accessory_chain", target = "ACCESSORY", displayName = "Chain", description = "Swings when you run. Drip.", price = 250, color = { 185, 185, 195 }, image = "", accessory = "Chain", charms = true },
+
+	-- ============ Charms (hang from the Chain) ============
+	-- `charm` = the Model's name in ReplicatedStorage.ChainTips
+	{ id = "charm_pin", target = "CHARM", displayName = "Pin", description = "The one it came with.", price = 0, color = { 205, 160, 60 }, image = "", charm = "ChainTip", default = true },
+	-- a shop charm:
+	-- { id = "charm_apple", target = "CHARM", displayName = "Apple", description = "For the teacher.", price = 150, color = { 220, 60, 60 }, image = "", charm = "Apple" },
+	-- a badge charm (not sold):
+	-- { id = "charm_crown", target = "CHARM", displayName = "Crown", description = "Escaped once.", color = { 240, 200, 60 }, image = "", charm = "Crown", badge = "TMOD_THEORY", unlock = "Win a game" },
 }
 
 GameConfig.INVENTORY_SLOTS = 2

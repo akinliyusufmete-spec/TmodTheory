@@ -428,6 +428,9 @@ function PlayerProfiles.init(ctx)
 		if Cosmetics.isOwned(cosmetic, profile.ownedCosmetics) then
 			return false, "Already owned"
 		end
+		if cosmetic.badge then
+			return false, cosmetic.unlock or "Unlocked by a badge"
+		end
 		local price = cosmetic.price or 0
 		if (profile.curriculums or 0) < price then
 			return false, "Not enough " .. ((ctx.config.CURRENCY and ctx.config.CURRENCY.NAME) or "Curriculums")
@@ -448,9 +451,27 @@ function PlayerProfiles.init(ctx)
 		if not Cosmetics.isOwned(cosmetic, profile.ownedCosmetics) then
 			return false, "You don't own that"
 		end
+		if cosmetic.charm and not Cosmetics.charmHolder(profile.equippedCosmetics, profile.ownedCosmetics) then
+			return false, "Equip a chain first"
+		end
 		profile.equippedCosmetics[cosmetic.target] = id
 		markDirty(player)
 		return true, "Equipped " .. cosmetic.displayName
+	end
+
+	-- Give a cosmetic for free (a badge unlocked it). Returns true if it's new.
+	function self.grantCosmetic(player, id)
+		local cosmetic = Cosmetics.byId(id)
+		if not cosmetic then
+			return false
+		end
+		local profile = self.get(player)
+		if Cosmetics.isOwned(cosmetic, profile.ownedCosmetics) then
+			return false
+		end
+		profile.ownedCosmetics[id] = true
+		markDirty(player)
+		return true
 	end
 
 	-- ---------- keybinds ----------
