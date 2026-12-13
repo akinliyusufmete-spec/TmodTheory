@@ -114,7 +114,6 @@ function ChainManager.init(_ctx)
 		end
 		-- an Accessory isn't a Model, so this finds the character it's worn on
 		local character = anchor:FindFirstAncestorOfClass("Model")
-		local handle = anchor.Parent
 
 		sims[anchor] = ChainSim.new({
 			anchor = anchor,
@@ -127,7 +126,8 @@ function ChainManager.init(_ctx)
 			iterations = attr(anchor, "Iterations"),
 			gravity = Vector3.new(0, -attr(anchor, "Gravity"), 0),
 			colliders = character and collidersFor(character, anchor) or {},
-			fadeSource = handle and handle:IsA("BasePart") and handle or nil,
+			-- no fadeSource: runs are locked first person, and players should
+			-- see their own chain when they look down
 		})
 	end
 
