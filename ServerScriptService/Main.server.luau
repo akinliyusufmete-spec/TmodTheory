@@ -52,6 +52,7 @@ local GameManager = require(engine.GameManager)
 local MatchServer = require(engine.MatchServer)
 local HubTravel = require(engine.HubTravel)
 local Badges = require(engine.Badges)
+local AvatarAccessories = require(engine.AvatarAccessories)
 
 local ctx = {
 	config = GameConfig,
@@ -66,6 +67,7 @@ local ctx = {
 	exitDoor = nil, -- ExitDoorManager
 	voicelines = nil, -- VoicelineService (NPC lines from CharacterConfig)
 	modifiers = nil, -- ModifierService (the run's modifiers; nil-safe everywhere)
+	accessories = nil, -- AvatarAccessories (wears equipped shop accessories)
 }
 
 RemoteSetup.init(ctx)
@@ -75,6 +77,7 @@ DoorService.init(ctx) -- syncs tagged doors' CanQuery to their "Open" attribute 
 MazeArena.init(ctx) -- the Multiplied arena (built lazily on first use)
 MatchMap.init(ctx) -- the big multiplayer map (parked in ServerStorage until a match)
 PlayerProfiles.init(ctx) -- persistence: wins, unlocks, times, binds
+AvatarAccessories.init(ctx) -- wears equipped shop accessories (reads ctx.profiles)
 
 -- Give the navmesh a moment to bake over freshly generated geometry
 -- before the first paths are computed (paths fail gracefully anyway).

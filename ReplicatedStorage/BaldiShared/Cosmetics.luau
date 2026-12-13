@@ -118,4 +118,36 @@ function Cosmetics.sprayColorFor(target, equippedMap, ownedSet)
 	return Cosmetics.sprayColorOf(Cosmetics.equippedFor(target, equippedMap, ownedSet))
 end
 
+-- ---------- accessories ----------
+
+-- Accessory slots: every target that has at least one cosmetic with an
+-- `accessory` field. Built once so slots scale with the config.
+local accessoryTargets = {}
+do
+	local seen = {}
+	for _, cosmetic in ipairs(GameConfig.COSMETICS) do
+		if cosmetic.accessory and not seen[cosmetic.target] then
+			seen[cosmetic.target] = true
+			table.insert(accessoryTargets, cosmetic.target)
+		end
+	end
+end
+
+function Cosmetics.accessoryTargets()
+	return accessoryTargets
+end
+
+-- The accessory cosmetics a player is wearing right now: one per slot at most,
+-- skipping slots whose equipped cosmetic wears nothing (the "None" default).
+function Cosmetics.wornAccessories(equippedMap, ownedSet)
+	local worn = {}
+	for _, target in ipairs(accessoryTargets) do
+		local cosmetic = Cosmetics.equippedFor(target, equippedMap, ownedSet)
+		if cosmetic and type(cosmetic.accessory) == "string" and cosmetic.accessory ~= "" then
+			table.insert(worn, cosmetic)
+		end
+	end
+	return worn
+end
+
 return Cosmetics

@@ -651,6 +651,9 @@ function PlayerProfiles.init(ctx)
 			return
 		end
 		local ok, message = self.equipCosmetic(player, id)
+		if ok and ctx.accessories then
+			ctx.accessories.refresh(player) -- wear/swap a shop accessory right away
+		end
 		ctx.remotes.CosmeticResult:FireClient(player, ok, message, id, "equip")
 		self.sendStats(player) -- refresh equipped set on the client
 	end)

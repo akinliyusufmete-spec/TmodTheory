@@ -202,6 +202,19 @@ GameConfig.ITEM_SPAWNER = {
 --               fall back to the color tint until your art is ready.
 --   default     true marks the baseline look (auto-owned, auto-equipped)
 --
+-- ACCESSORY cosmetics are worn on the player's character instead of reskinning
+-- an item. They add one field:
+--   accessory   the name of an Accessory inside ReplicatedStorage.<SHOP.ACCESSORY_FOLDER>.
+--               The server clones it onto the character (AvatarAccessories) when
+--               it's equipped, so everyone sees it. Leave it out (the free
+--               "None" default) to wear nothing in that slot.
+-- Each accessory `target` is a SLOT: one accessory per slot is worn at a time.
+-- Want a hat AND a chain together? Give hats their own target (e.g. "HAT"),
+-- add it to the Accessories page's `targets`, and give it a free default.
+--
+-- An accessory with a ChainAnchor Attachment in its Handle gets a simulated,
+-- swinging chain on every client (BaldiClient.ChainManager).
+--
 -- NOTEBOOK skins are image-based and are tinted by the notebook's TYPE color
 -- (red/blue/green/purple) so the "which minigame" cue is preserved — make that
 -- art light/greyscale so the type color reads through it.
@@ -219,13 +232,18 @@ GameConfig.SHOP = {
 		{ id = "consumables", label = "Consumables", targets = { "BSODA", "ZESTY", "ALARM", "SCISSORS" } },
 		{ id = "coins",       label = "Coins",       targets = { "NICKEL" } },
 		{ id = "notebooks",   label = "Notebooks",   targets = { "NOTEBOOK" } },
+		{ id = "accessories", label = "Accessories", targets = { "ACCESSORY" } },
 	},
 	-- section header for targets that aren't in ITEMS (ITEMS targets use their
 	-- own displayName)
 	TARGET_LABELS = {
 		NICKEL = "Nickel",
 		NOTEBOOK = "Notebook",
+		ACCESSORY = "Accessory",
 	},
+	-- ReplicatedStorage folder that holds the Accessory instances named by
+	-- ACCESSORY cosmetics' `accessory` field (kept in the place, not in Rojo)
+	ACCESSORY_FOLDER = "Accessories",
 }
 
 GameConfig.COSMETICS = {
@@ -274,6 +292,11 @@ GameConfig.COSMETICS = {
 	{ id = "notebook_comp",    target = "NOTEBOOK", displayName = "Tablet",      description = "Brainrot device", price = 120, color = { 220, 220, 225 }, image = "rbxassetid://480045124",                                         sound = "" },
 	{ id = "notebook_graph",   target = "NOTEBOOK", displayName = "Tripple T",        description = "tung tung tung sa huuuuhuhuhuhuhuuur",   price = 180, color = { 225, 235, 230 }, image = "rbxassetid://104359094015436", sound = "rbxassetid://138857089980331" },
 	{ id = "notebook_galaxy",  target = "NOTEBOOK", displayName = "Pixelated",  description = "time to put sharpness on this bad boy",      price = 300, color = { 235, 235, 235 }, image = "rbxassetid://7566388691",       sound = "" },
+
+	-- ============ Accessories ============
+	-- `accessory` = the Accessory's name in ReplicatedStorage.Accessories
+	{ id = "accessory_none",  target = "ACCESSORY", displayName = "None",  description = "Travel light.",              price = 0,   color = { 235, 235, 230 }, image = "", default = true },
+	{ id = "accessory_chain", target = "ACCESSORY", displayName = "Chain", description = "Swings when you run. Drip.", price = 250, color = { 185, 185, 195 }, image = "", accessory = "Chain" },
 }
 
 GameConfig.INVENTORY_SLOTS = 2
