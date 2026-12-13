@@ -244,6 +244,8 @@ GameConfig.SHOP = {
 	-- ReplicatedStorage folder that holds the Accessory instances named by
 	-- ACCESSORY cosmetics' `accessory` field (kept in the place, not in Rojo)
 	ACCESSORY_FOLDER = "Accessories",
+	-- label of the extra tab that shows your avatar and everything you own
+	INVENTORY_LABEL = "Inventory",
 }
 
 GameConfig.COSMETICS = {

@@ -11,7 +11,9 @@
 	  SettingsFrame      opens like a book: covers + blank pages first, then the
 	                     settings, keybinds and records appear. "Next page"
 	                     turns to Chat Revive's note (NoteLeft/RightPage).
-	  ShopFrame          cosmetics: tabs, sections, cards from GameConfig.
+	  ShopFrame          cosmetics: tabs, sections, cards from GameConfig, plus
+	                     an Inventory tab (BaldiClient.InventoryPage): your
+	                     avatar and everything you own, ready to equip.
 	  CountdownFrame     "Get ready" 3-2-1 between Play and spawning.
 	  WinFrame/LoseFrame the chalkboard drops in, then the report card shows.
 
@@ -811,7 +813,25 @@ function MenuController.init(ctx)
 		end
 	end
 
+	-- the Inventory tab: avatar preview + owned cosmetics, built in code
+	local INVENTORY_TAB = "inventory"
+	local InventoryPage = require(script.Parent:WaitForChild("InventoryPage"))
+	local inventoryPage = InventoryPage.new({
+		host = shopFrame,
+		area = pageScroll,
+		sectionTemplate = sectionTemplate,
+		buildCard = buildShopCard,
+		targetLabel = targetLabel,
+		categories = categories,
+		cosmetics = CosmeticsLib,
+		cosmeticState = cosmeticState,
+		player = ctx.player,
+	})
+
 	local function applyCategoryFilter()
+		local inInventory = activeCategory == INVENTORY_TAB
+		pageScroll.Visible = not inInventory
+		inventoryPage:setVisible(inInventory and shopFrame.Visible)
 		for categoryId, sections in pairs(sectionsByCategory) do
 			for _, section in ipairs(sections) do
 				section.Visible = categoryId == activeCategory
@@ -837,7 +857,25 @@ function MenuController.init(ctx)
 			applyCategoryFilter()
 		end)
 	end
+	do
+		local tab = tabTemplate:Clone()
+		tab.Name = "Tab_" .. INVENTORY_TAB
+		tab.LayoutOrder = #categories + 1
+		tab.Visible = true
+		setButtonText(tab, (ctx.config.SHOP and ctx.config.SHOP.INVENTORY_LABEL) or "Inventory")
+		tab.Parent = tabBar
+		tabButtons[INVENTORY_TAB] = tab
+		tab.Activated:Connect(function()
+			sounds.play("click")
+			activeCategory = INVENTORY_TAB
+			applyCategoryFilter()
+		end)
+	end
 	applyCategoryFilter()
+	-- the preview only renders while the shop is open on the Inventory tab
+	shopFrame:GetPropertyChangedSignal("Visible"):Connect(function()
+		inventoryPage:setVisible(shopFrame.Visible and activeCategory == INVENTORY_TAB)
+	end)
 
 	local function refreshShop()
 		if stats and stats.curriculums ~= nil then
@@ -846,6 +884,7 @@ function MenuController.init(ctx)
 		for _, card in ipairs(shopCards) do
 			card.refresh()
 		end
+		inventoryPage:refresh()
 	end
 	refreshShop()
 
