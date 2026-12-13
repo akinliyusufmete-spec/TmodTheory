@@ -33,6 +33,7 @@ local AvatarAccessories = {}
 local function makeCosmetic(accessory)
 	for _, d in ipairs(accessory:GetDescendants()) do
 		if d:IsA("BasePart") then
+			d.Anchored = false -- an anchored Handle would pin the character in place
 			d.CanCollide = false
 			d.CanTouch = false
 			d.CanQuery = false

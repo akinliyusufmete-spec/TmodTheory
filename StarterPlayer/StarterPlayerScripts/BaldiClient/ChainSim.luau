@@ -139,6 +139,7 @@ function ChainSim.new(o: Options): ChainSim
 	self.folder.Parent = workspace.CurrentCamera
 
 	self:Reset()
+	self:_render() -- in place from the start, even while out of LOD range
 	return self
 end
 
@@ -200,7 +201,8 @@ function ChainSim._render(self: ChainSim)
 	workspace:BulkMoveTo(self.links, self.cfs, Enum.BulkMoveMode.FireCFrameChanged)
 
 	if self.tip then
-		self.tip:PivotTo(segmentFrame(pos[n], pos[n - 1], pos[n], hint))
+		-- Y up along the last segment, so a tip modelled hanging below its pivot hangs the same way
+		self.tip:PivotTo(segmentFrame(pos[n], pos[n], pos[n - 1], hint))
 	end
 
 	-- follow the character's first-person fade (the camera fades the Handle)

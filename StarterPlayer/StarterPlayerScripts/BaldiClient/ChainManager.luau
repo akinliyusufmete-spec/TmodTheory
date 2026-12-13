@@ -52,12 +52,16 @@ local function attr(anchor, name)
 	return DEFAULTS[name]
 end
 
-local function collidersFor(character)
+-- A sphere never reaches past the anchor: anchors sit on the body's surface
+-- (an R6 WaistFrontAttachment is ~1.1 studs from the Torso's center), and a
+-- sphere around the anchor would shove the whole chain out sideways.
+local function collidersFor(character, anchor)
 	local list = {}
 	for name, radius in pairs(BODY_RADII) do
 		local part = character:FindFirstChild(name)
 		if part and part:IsA("BasePart") then
-			table.insert(list, { part = part, radius = radius })
+			local reach = (anchor.WorldPosition - part.Position).Magnitude * 0.9
+			table.insert(list, { part = part, radius = math.min(radius, reach) })
 		end
 	end
 	return list
@@ -122,7 +126,7 @@ function ChainManager.init(_ctx)
 			damping = attr(anchor, "Damping"),
 			iterations = attr(anchor, "Iterations"),
 			gravity = Vector3.new(0, -attr(anchor, "Gravity"), 0),
-			colliders = character and collidersFor(character) or {},
+			colliders = character and collidersFor(character, anchor) or {},
 			fadeSource = handle and handle:IsA("BasePart") and handle or nil,
 		})
 	end
