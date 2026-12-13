@@ -225,9 +225,10 @@ GameConfig.ITEM_SPAWNER = {
 -- swinging chain on every client (BaldiClient.ChainManager). Give its
 -- cosmetic `charms = true` and it takes a CHARM.
 --
--- CHARM cosmetics hang from the bottom of a worn chain. They add:
---   charm       the name of a Model in ReplicatedStorage.ChainTips (PrimaryPart
---               set, pivot where it hooks onto the last link)
+-- CHARM cosmetics hang below the chain's pin. They add:
+--   charm       the name of a Model in ReplicatedStorage.ChainCharms with an
+--               Attachment named PinPlacementAttachment where it hooks on; it
+--               snaps to the PinPlacementAttachment on the chain's pin
 --   badge       optional: a GameConfig.BADGES.LIST key. The charm isn't sold;
 --               earning that badge unlocks it (leave `price` out)
 --   unlock      optional: the "how to get it" line shown on a locked card
@@ -319,8 +320,8 @@ GameConfig.COSMETICS = {
 	{ id = "accessory_chain", target = "ACCESSORY", displayName = "Chain", description = "Swings when you run. Drip.", price = 250, color = { 185, 185, 195 }, image = "", accessory = "Chain", charms = true },
 
 	-- ============ Charms (hang from the Chain) ============
-	-- `charm` = the Model's name in ReplicatedStorage.ChainTips
-	{ id = "charm_pin", target = "CHARM", displayName = "Pin", description = "The one it came with.", price = 0, color = { 205, 160, 60 }, image = "", charm = "ChainTip", default = true },
+	-- `charm` = the Model's name in ReplicatedStorage.ChainCharms
+	{ id = "charm_starter", target = "CHARM", displayName = "Starter Charm", description = "Everyone gets one.", price = 0, color = { 205, 160, 60 }, image = "", charm = "StarterCharm", default = true },
 	-- a shop charm:
 	-- { id = "charm_apple", target = "CHARM", displayName = "Apple", description = "For the teacher.", price = 150, color = { 220, 60, 60 }, image = "", charm = "Apple" },
 	-- a badge charm (not sold):

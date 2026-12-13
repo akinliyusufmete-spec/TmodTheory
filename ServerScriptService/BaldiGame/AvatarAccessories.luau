@@ -14,7 +14,7 @@
 	Anything visual beyond "wear this" happens on the clients: an accessory
 	with a ChainAnchor Attachment gets a simulated chain from
 	BaldiClient.ChainManager. The equipped CHARM is passed to it as the
-	anchor's Tip attribute, which ChainManager rebuilds the chain from.
+	anchor's Charm attribute, which ChainManager rebuilds the chain from.
 
 	API (ctx.accessories):
 	  refresh(player)   re-sync the character with the equipped set; called on
@@ -101,12 +101,12 @@ function AvatarAccessories.init(ctx)
 		end
 
 		-- hang the equipped charm on every worn chain
-		local tip = Cosmetics.charmTip(profile.equippedCosmetics, profile.ownedCosmetics)
+		local charm = Cosmetics.charmModel(profile.equippedCosmetics, profile.ownedCosmetics)
 		for _, child in ipairs(character:GetChildren()) do
 			if child:IsA("Accessory") and child:GetAttribute(TAG) then
 				for _, d in ipairs(child:GetDescendants()) do
-					if d:IsA("Attachment") and d.Name == "ChainAnchor" and d:GetAttribute("Tip") ~= tip then
-						d:SetAttribute("Tip", tip)
+					if d:IsA("Attachment") and d.Name == "ChainAnchor" and d:GetAttribute("Charm") ~= charm then
+						d:SetAttribute("Charm", charm)
 					end
 				end
 			end

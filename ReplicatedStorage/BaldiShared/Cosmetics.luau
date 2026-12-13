@@ -163,8 +163,9 @@ function Cosmetics.charmHolder(equippedMap, ownedSet)
 	return nil
 end
 
--- The tip model name the worn chain should carry ("" for none).
-function Cosmetics.charmTip(equippedMap, ownedSet)
+-- The charm model (in ReplicatedStorage.ChainCharms) the worn chain should
+-- carry ("" for none).
+function Cosmetics.charmModel(equippedMap, ownedSet)
 	if not Cosmetics.charmHolder(equippedMap, ownedSet) then
 		return ""
 	end

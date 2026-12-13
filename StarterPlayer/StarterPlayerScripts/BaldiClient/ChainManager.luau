@@ -10,11 +10,15 @@
 	  ReplicatedStorage.ChainLink    MeshPart  one link; pivot at its center, long axis Y
 	  ReplicatedStorage.ChainTips    Folder    optional hanging items (Models with a
 	                                           PrimaryPart, pivot at the connection point)
+	  ReplicatedStorage.ChainCharms  Folder    charms (Models) that hang below a tip
 	  <Accessory>.Handle.ChainAnchor Attachment where the chain hangs from
 
 	ChainAnchor attributes (all optional, tune them live in Studio):
 	  Links (6)  Spacing (0.6)  Tip ("")  TipWeight (3)
 	  Damping (0.98)  Iterations (8)  Gravity (60, studs/s^2 downwards)
+	  Charm ("")  a model in ChainCharms, set by the server from the equipped
+	              CHARM. Its PinPlacementAttachment snaps onto the tip's
+	              PinPlacementAttachment, and it swings as part of the tip.
 
 	A chain more than LOD_DISTANCE studs from the camera freezes until you get
 	close again.
@@ -28,6 +32,8 @@ local ChainSim = require(script.Parent:WaitForChild("ChainSim"))
 local ANCHOR_NAME = "ChainAnchor"
 local LINK_TEMPLATE = "ChainLink"
 local TIPS_FOLDER = "ChainTips"
+local CHARMS_FOLDER = "ChainCharms"
+local HOOK_NAME = "PinPlacementAttachment" -- on the tip, and on every charm
 local LOD_DISTANCE = 150
 
 local DEFAULTS = {
@@ -80,18 +86,51 @@ local function linkTemplate()
 	return nil
 end
 
-local function tipFor(anchor)
-	local tipName = anchor:GetAttribute("Tip")
-	if type(tipName) ~= "string" or tipName == "" then
+local function findHook(root)
+	for _, d in ipairs(root:GetDescendants()) do
+		if d:IsA("Attachment") and d.Name == HOOK_NAME then
+			return d
+		end
+	end
+	return nil
+end
+
+local function cloneFrom(folderName, name)
+	if type(name) ~= "string" or name == "" then
 		return nil
 	end
-	local folder = ReplicatedStorage:FindFirstChild(TIPS_FOLDER)
-	local source = folder and folder:FindFirstChild(tipName)
+	local folder = ReplicatedStorage:FindFirstChild(folderName)
+	local source = folder and folder:FindFirstChild(name)
 	if source and source:IsA("PVInstance") then
 		return source:Clone()
 	end
-	warn(("[ChainManager] no tip %q in ReplicatedStorage.%s"):format(tipName, TIPS_FOLDER))
+	warn(("[ChainManager] no %q in ReplicatedStorage.%s"):format(name, folderName))
 	return nil
+end
+
+-- Hang the anchor's charm on the tip: the charm's own hook goes where the
+-- tip's hook is, and the charm becomes part of the tip so it swings with it.
+local function addCharm(anchor, tip)
+	local charm = cloneFrom(CHARMS_FOLDER, anchor:GetAttribute("Charm"))
+	if not charm then
+		return
+	end
+	local hook, own = findHook(tip), findHook(charm)
+	if not (hook and own and tip:IsA("Model")) then
+		warn(("[ChainManager] charm %q needs a %s on both the tip Model and the charm"):format(charm.Name, HOOK_NAME))
+		charm:Destroy()
+		return
+	end
+	charm:PivotTo(hook.WorldCFrame * own.WorldCFrame:Inverse() * charm:GetPivot())
+	charm.Parent = tip
+end
+
+local function tipFor(anchor)
+	local tip = cloneFrom(TIPS_FOLDER, anchor:GetAttribute("Tip"))
+	if tip then
+		addCharm(anchor, tip)
+	end
+	return tip
 end
 
 function ChainManager.init(_ctx)
