@@ -15,10 +15,17 @@
 	                                    sideways so the rig sits at
 	                                    SUBJECT_SCREEN_X, clear of the panel
 
+	UI (built in Studio, edit it there):
+	  MainMenuGui.InventoryFrame        TitleLabel, BackButton, ToastLabel and
+	                                    OwnedScroll (the list; its children are
+	                                    previews, cleared at runtime)
+	  ModeChoosingFrame.InventoryButton opens it
+	If InventoryFrame is missing, one is made from the ShopFrame instead.
+
 	MenuController uses it in two steps:
 	  InventoryScreen.makeFrame(shopFrame, gui) -> Frame
-	      early, beside the other screens: a copy of the ShopFrame's chrome
-	      (title, back button, toast, list) without its chalkboard backdrop
+	      early, beside the other screens: MainMenuGui.InventoryFrame, or a
+	      copy of the ShopFrame's chrome without its chalkboard backdrop
 	  InventoryScreen.new(opts) -> screen, once the shop's cards exist
 	      opts: frame, config, player, cosmetics, cosmeticState, buildCard,
 	            sectionTemplate, targetLabel, categories
@@ -62,6 +69,20 @@ local function clearGuiChildren(inst)
 end
 
 function InventoryScreen.makeFrame(shopFrame, gui)
+	local built = gui:FindFirstChild("InventoryFrame")
+	if built then
+		built.Visible = false
+		local list = built:FindFirstChild("OwnedScroll")
+		if list then
+			clearGuiChildren(list) -- Studio previews
+		end
+		local toast = built:FindFirstChild("ToastLabel")
+		if toast and toast:IsA("TextLabel") then
+			toast.TextTransparency = 1
+		end
+		return built
+	end
+
 	local frame = shopFrame:Clone()
 	frame.Name = "InventoryFrame"
 	frame.Visible = false
