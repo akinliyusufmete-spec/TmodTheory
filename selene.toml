@@ -1,0 +1,12 @@
+# Selene linter config: https://kampfkarren.github.io/selene/
+# Kept lenient so the existing code passes. CI fails only on errors;
+# warnings are reported but do not block a PR.
+std = "roblox"
+
+# Third-party code we vendor and don't edit.
+exclude = ["ReplicatedStorage/Packages/**"]
+
+[lints]
+# Existing code trips these; report them without failing CI.
+if_same_then_else = "warn"
+incorrect_standard_library_use = "warn"

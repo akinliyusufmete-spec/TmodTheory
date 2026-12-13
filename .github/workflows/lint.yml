@@ -1,0 +1,34 @@
+name: Lint
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Selene and StyLua
+        uses: CompeyDev/setup-rokit@v0.2.1
+        with:
+          token: ${{ github.token }}
+
+      - name: Generate Roblox standard library for Selene
+        run: selene generate-roblox-std
+
+      # Fails the PR on errors only. Warnings are shown in the log.
+      - name: Selene
+        run: selene --allow-warnings .
+
+      # Advisory for now: most existing files were never run through StyLua,
+      # so this reports formatting diffs without failing the PR.
+      # Drop continue-on-error after a one-time `stylua .` pass.
+      - name: StyLua (advisory)
+        continue-on-error: true
+        run: stylua --check .
