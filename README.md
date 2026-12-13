@@ -100,3 +100,23 @@ To regenerate the sourcemap for luau-lsp, run:
 ```bash
 rojo sourcemap default.project.json -o sourcemap.json
 ```
+
+## Linting and formatting
+
+Every pull request runs the **Lint** GitHub Action (`.github/workflows/lint.yml`):
+
+- **Selene** lints the Luau code. Errors fail the check; warnings only show in the log.
+  Rules live in `selene.toml`.
+- **StyLua** checks formatting against `stylua.toml`. For now it is advisory and never fails
+  the check, because most existing files have not been formatted yet.
+
+Vendored code in `ReplicatedStorage/Packages/` is skipped by both.
+
+To run them locally, install the pinned versions with [Rokit](https://github.com/rojo-rbx/rokit):
+
+```bash
+rokit install
+selene generate-roblox-std   # once, writes roblox.yml (gitignored)
+selene --allow-warnings .
+stylua --check .             # or `stylua .` to format
+```

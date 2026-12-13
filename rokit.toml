@@ -1,0 +1,5 @@
+# Toolchain pins for Rokit (https://github.com/rojo-rbx/rokit).
+# Run `rokit install` to get the same versions CI uses.
+[tools]
+selene = "Kampfkarren/selene@0.33.0"
+stylua = "JohnnyMorganz/StyLua@2.6.0"
