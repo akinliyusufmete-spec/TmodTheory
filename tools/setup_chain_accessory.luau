@@ -11,17 +11,27 @@
 	  - hides the Handle and the static link meshes in the shop copy
 	  - adds Handle.ChainAnchor with Links / Spacing measured from the model
 
+	The shop copy is named "Chain" (GameConfig accessory_chain.accessory).
+
 	Afterwards: move ChainAnchor to where the chain should hang from, check the
 	ChainLink's long axis is Y (the printout shows its size), and tune Spacing.
 ]]
 
-local SOURCE = workspace:FindFirstChild("Chain", true) -- <- your chain Accessory, change if it's elsewhere
+-- your chain Accessory, searched across the whole place (Workspace, ServerStorage, ...)
+local SOURCE_NAME = "chainaccessory"
+local SOURCE = nil
+for _, d in ipairs(game:GetDescendants()) do
+	if d.Name == SOURCE_NAME and d:IsA("Accessory") and not d:IsDescendantOf(game:GetService("ReplicatedStorage")) then
+		SOURCE = d
+		break
+	end
+end
 local SHOP_NAME = "Chain"
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ChangeHistoryService = game:GetService("ChangeHistoryService")
 
-assert(SOURCE and SOURCE:IsA("Accessory"), "Set SOURCE to the chain Accessory first")
+assert(SOURCE, "No Accessory named " .. SOURCE_NAME .. " found; set SOURCE_NAME")
 local recording = ChangeHistoryService:TryBeginRecording("Setup chain accessory")
 
 local function folder(name)
