@@ -94,48 +94,6 @@ local function tipFor(anchor)
 	return nil
 end
 
--- For previews where nothing simulates (a ViewportFrame avatar): hang a still
--- copy of every ChainAnchor's chain straight down inside `root`, posed the
--- way ChainSim draws a chain at rest.
-function ChainManager.dress(root)
-	local template = linkTemplate()
-	if not template then
-		return
-	end
-	for _, anchor in ipairs(root:GetDescendants()) do
-		if anchor:IsA("Attachment") and anchor.Name == ANCHOR_NAME then
-			local count = math.max(1, math.floor(attr(anchor, "Links")))
-			local spacing = attr(anchor, "Spacing")
-			local top = anchor.WorldPosition
-			local right = anchor.WorldCFrame.RightVector
-			local folder = Instance.new("Folder")
-			folder.Name = "ChainPreview"
-			for i = 1, count do
-				local link = template:Clone()
-				link.Anchored = true
-				link.CanCollide = false
-				link.CFrame = CFrame.fromMatrix(top - Vector3.yAxis * spacing * (i - 0.5), right, -Vector3.yAxis)
-					* CFrame.Angles(0, (i % 2) * math.pi / 2, 0)
-				link.Parent = folder
-			end
-			local tip = tipFor(anchor)
-			if tip then
-				for _, d in ipairs(tip:GetDescendants()) do
-					if d:IsA("BasePart") then
-						d.Anchored = true
-					end
-				end
-				if tip:IsA("BasePart") then
-					tip.Anchored = true
-				end
-				tip:PivotTo(CFrame.fromMatrix(top - Vector3.yAxis * spacing * count, right, Vector3.yAxis))
-				tip.Parent = folder
-			end
-			folder.Parent = root
-		end
-	end
-end
-
 function ChainManager.init(_ctx)
 	local self = {}
 	local sims = {} -- [Attachment] = ChainSim

@@ -1,0 +1,338 @@
+--[[
+	InventoryScreen (ModuleScript, StarterPlayerScripts.BaldiClient.InventoryScreen)
+
+	The Inventory screen, opened from the mode menu's INVENTORY button. The
+	camera moves to the 3D InventoryRoom, where the PlayerCharacterModel rig
+	wears your look (clothes, body colours, face, avatar accessories and the
+	shop accessories you have equipped; a worn chain swings there too, from
+	ChainManager). A panel on the right lists everything you own, grouped like
+	the shop, with EQUIP / EQUIPPED.
+
+	Instances it reads (kept in the place, not in Rojo), names from
+	GameConfig.INVENTORY:
+	  Workspace.Menu...<RIG_NAME>       a Humanoid rig, dressed on this client only
+	  Workspace.Menu...<CAMERA_PART>    the camera's spot; the shot is slid
+	                                    sideways so the rig sits at
+	                                    SUBJECT_SCREEN_X, clear of the panel
+
+	MenuController uses it in two steps:
+	  InventoryScreen.makeFrame(shopFrame, gui) -> Frame
+	      early, beside the other screens: a copy of the ShopFrame's chrome
+	      (title, back button, toast, list) without its chalkboard backdrop
+	  InventoryScreen.new(opts) -> screen, once the shop's cards exist
+	      opts: frame, config, player, cosmetics, cosmeticState, buildCard,
+	            sectionTemplate, targetLabel, categories
+	  screen:setVisible(bool)   dresses the rig when shown
+	  screen:refresh()          after the owned/equipped set changed
+	  screen:cameraCFrame()     for MenuController's camera hold (nil if the
+	                            room isn't there)
+]]
+
+local Workspace = game:GetService("Workspace")
+
+local InventoryScreen = {}
+InventoryScreen.__index = InventoryScreen
+
+-- what makes a character look like itself, copied onto the rig
+local APPEARANCE = { "Accessory", "Shirt", "Pants", "ShirtGraphic", "BodyColors", "CharacterMesh" }
+
+local function isAppearance(inst)
+	for _, className in ipairs(APPEARANCE) do
+		if inst:IsA(className) then
+			return true
+		end
+	end
+	return false
+end
+
+local function cloneOf(inst)
+	local archivable = inst.Archivable
+	inst.Archivable = true
+	local copy = inst:Clone()
+	inst.Archivable = archivable
+	return copy
+end
+
+local function clearGuiChildren(inst)
+	for _, child in ipairs(inst:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+end
+
+function InventoryScreen.makeFrame(shopFrame, gui)
+	local frame = shopFrame:Clone()
+	frame.Name = "InventoryFrame"
+	frame.Visible = false
+	-- the 3D room is the backdrop; the shop-only parts go
+	for _, name in ipairs({ "Chalkboard", "TabBar", "BalanceLabel", "Templates" }) do
+		local child = frame:FindFirstChild(name)
+		if child then
+			child:Destroy()
+		end
+	end
+	local title = frame:FindFirstChild("TitleLabel")
+	if title then
+		title.Text = "INVENTORY"
+		-- the room behind it is bright: outline the chalk-white title
+		if not title:FindFirstChildWhichIsA("UIStroke") then
+			local stroke = Instance.new("UIStroke")
+			stroke.Color = Color3.fromRGB(30, 40, 35)
+			stroke.Thickness = 2
+			stroke.Parent = title
+		end
+	end
+	local toast = frame:FindFirstChild("ToastLabel")
+	if toast and toast:IsA("TextLabel") then
+		toast.TextTransparency = 1 -- the Studio preview text stays hidden
+	end
+	local list = frame:FindFirstChild("PageScroll")
+	if list then
+		clearGuiChildren(list)
+		list.Name = "OwnedScroll"
+		list.AnchorPoint = Vector2.new(1, 0)
+		list.Position = UDim2.fromScale(0.97, 0.22)
+		list.Size = UDim2.fromScale(0.44, 0.72)
+	end
+	frame.Parent = gui
+	return frame
+end
+
+function InventoryScreen.new(opts)
+	local cfg = opts.config.INVENTORY or {}
+	local self = setmetatable({
+		opts = opts,
+		cfg = cfg,
+		frame = opts.frame,
+		list = opts.frame:FindFirstChild("OwnedScroll"),
+		visible = false,
+		cards = {},
+		sections = {},
+		ownedKey = nil,
+		dressQueued = false,
+		charConnections = {},
+	}, InventoryScreen)
+
+	-- re-dress the rig when your character or what it wears changes
+	local function watchCharacter(character)
+		for _, c in ipairs(self.charConnections) do
+			c:Disconnect()
+		end
+		self.charConnections = {}
+		if character then
+			local function onChild(child)
+				if isAppearance(child) then
+					self:_queueDress()
+				end
+			end
+			table.insert(self.charConnections, character.ChildAdded:Connect(onChild))
+			table.insert(self.charConnections, character.ChildRemoved:Connect(onChild))
+		end
+		self:_queueDress()
+	end
+	opts.player.CharacterAdded:Connect(watchCharacter)
+	watchCharacter(opts.player.Character)
+
+	self:refresh()
+	return self
+end
+
+function InventoryScreen:setVisible(visible)
+	self.visible = visible
+	if visible then
+		if self.list then
+			self.list.CanvasPosition = Vector2.zero
+		end
+		self:_dress()
+	end
+end
+
+-- ---------- the room ----------
+
+local function findInRoom(name)
+	local menu = Workspace:FindFirstChild("Menu")
+	return (menu and menu:FindFirstChild(name, true)) or Workspace:FindFirstChild(name, true)
+end
+
+function InventoryScreen:_rig()
+	local rig = self.rigCache
+	if rig and rig:IsDescendantOf(Workspace) then
+		return rig
+	end
+	rig = findInRoom(self.cfg.RIG_NAME or "PlayerCharacterModel")
+	self.rigCache = rig and rig:IsA("Model") and rig:FindFirstChildOfClass("Humanoid") and rig or nil
+	return self.rigCache
+end
+
+function InventoryScreen:cameraCFrame()
+	local part = self.cameraPart
+	if not (part and part:IsDescendantOf(Workspace)) then
+		part = findInRoom(self.cfg.CAMERA_PART or "MODELPREVIEW_CAMERA")
+		self.cameraPart = part
+	end
+	if not (part and part:IsA("BasePart")) then
+		return nil
+	end
+	local shot = part.CFrame
+	local rig = self:_rig()
+	local camera = Workspace.CurrentCamera
+	if not (rig and camera) then
+		return shot
+	end
+	-- slide the shot sideways so the rig sits at SUBJECT_SCREEN_X instead of
+	-- the middle, where the list panel would cover it
+	local depth = math.max((rig:GetPivot().Position - shot.Position):Dot(shot.LookVector), 1)
+	local halfWidth = depth * math.tan(math.rad(camera.FieldOfView / 2))
+		* camera.ViewportSize.X / math.max(camera.ViewportSize.Y, 1)
+	local screenX = self.cfg.SUBJECT_SCREEN_X or 0.3
+	return shot * CFrame.new((0.5 - screenX) * 2 * halfWidth, 0, 0)
+end
+
+function InventoryScreen:_queueDress()
+	if self.dressQueued or not self.visible then
+		return
+	end
+	self.dressQueued = true
+	task.defer(function()
+		self.dressQueued = false
+		if self.visible then
+			self:_dress()
+		end
+	end)
+end
+
+-- Put a copy of one of your accessories on the rig where it sits on you:
+-- same offset from the same-named body part. The rig needn't have matching
+-- attachments, and nothing relies on Humanoid:AddAccessory from a client.
+local function wearCopy(rig, original, copy)
+	local handle, realHandle = copy:FindFirstChild("Handle"), original:FindFirstChild("Handle")
+	local weld = realHandle and realHandle:FindFirstChild("AccessoryWeld")
+	local realPart = weld and ((weld.Part0 == realHandle and weld.Part1) or weld.Part0)
+	local rigPart = realPart and rig:FindFirstChild(realPart.Name)
+	if not (handle and handle:IsA("BasePart") and rigPart and rigPart:IsA("BasePart")) then
+		copy:Destroy()
+		return
+	end
+	for _, d in ipairs(copy:GetDescendants()) do
+		if d:IsA("JointInstance") or d:IsA("WeldConstraint") then
+			d:Destroy() -- still welded to the real character
+		elseif d:IsA("BasePart") then
+			d.Anchored = false
+			d.CanCollide = false
+			d.CanTouch = false
+			d.CanQuery = false
+			d.Massless = true
+		end
+	end
+	handle.CFrame = rigPart.CFrame * realPart.CFrame:ToObjectSpace(realHandle.CFrame)
+	local joint = Instance.new("WeldConstraint")
+	joint.Name = "AccessoryWeld"
+	joint.Part0 = handle
+	joint.Part1 = rigPart
+	joint.Parent = handle
+	copy.Parent = rig
+end
+
+-- Make the rig look like your character. Local to this client: the server's
+-- rig is untouched and other players never see it.
+function InventoryScreen:_dress()
+	local rig = self:_rig()
+	local character = self.opts.player.Character
+	local humanoid = rig and rig:FindFirstChildOfClass("Humanoid")
+	if not (humanoid and character) then
+		return
+	end
+
+	for _, child in ipairs(rig:GetChildren()) do
+		if isAppearance(child) then
+			child:Destroy()
+		end
+	end
+	for _, child in ipairs(character:GetChildren()) do
+		if isAppearance(child) then
+			local copy = cloneOf(child)
+			if copy and copy:IsA("Accessory") then
+				wearCopy(rig, child, copy)
+			elseif copy then
+				copy.Parent = rig
+			end
+		end
+	end
+
+	-- head shape and face
+	local head, realHead = rig:FindFirstChild("Head"), character:FindFirstChild("Head")
+	if head and realHead then
+		for _, className in ipairs({ "SpecialMesh", "Decal" }) do
+			for _, child in ipairs(head:GetChildren()) do
+				if child.ClassName == className then
+					child:Destroy()
+				end
+			end
+			for _, child in ipairs(realHead:GetChildren()) do
+				if child.ClassName == className then
+					local copy = cloneOf(child)
+					if copy then
+						copy.Parent = head
+					end
+				end
+			end
+		end
+	end
+end
+
+-- ---------- owned list ----------
+
+function InventoryScreen:refresh()
+	local opts = self.opts
+	if not self.list then
+		return
+	end
+	-- what's owned, in shop order: category, then target, then config order
+	local groups, keyParts, seen = {}, {}, {}
+	for _, category in ipairs(opts.categories) do
+		for _, target in ipairs(category.targets or {}) do
+			if not seen[target] then
+				seen[target] = true
+				local owned = {}
+				for _, cosmetic in ipairs(opts.cosmetics.all()) do
+					if cosmetic.target == target and opts.cosmeticState.isOwned(cosmetic.id) then
+						table.insert(owned, cosmetic)
+						table.insert(keyParts, cosmetic.id)
+					end
+				end
+				if #owned > 0 then
+					table.insert(groups, { target = target, owned = owned })
+				end
+			end
+		end
+	end
+
+	-- rebuild the cards only when the owned set changed; otherwise just
+	-- repaint EQUIP / EQUIPPED
+	local key = table.concat(keyParts, "|")
+	if key ~= self.ownedKey then
+		self.ownedKey = key
+		for _, section in ipairs(self.sections) do
+			section:Destroy()
+		end
+		self.sections, self.cards = {}, {}
+		for order, group in ipairs(groups) do
+			local section = opts.sectionTemplate:Clone()
+			section.Name = "Owned_" .. group.target
+			section.LayoutOrder = order
+			section.Visible = true
+			section.HeaderLabel.Text = opts.targetLabel(group.target)
+			section.Parent = self.list
+			for index, cosmetic in ipairs(group.owned) do
+				table.insert(self.cards, opts.buildCard(cosmetic, section.Row, index))
+			end
+			table.insert(self.sections, section)
+		end
+	end
+	for _, card in ipairs(self.cards) do
+		card.refresh()
+	end
+end
+
+return InventoryScreen

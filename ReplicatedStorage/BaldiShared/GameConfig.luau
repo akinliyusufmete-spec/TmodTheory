@@ -95,6 +95,15 @@ GameConfig.MENU_CAMERA = {
 	FIELD_OF_VIEW = 60,
 }
 
+-- The Inventory screen (mode menu -> INVENTORY). Names are searched under
+-- Workspace.Menu; the rig is dressed in your look on your client only.
+GameConfig.INVENTORY = {
+	RIG_NAME = "PlayerCharacterModel",
+	CAMERA_PART = "MODELPREVIEW_CAMERA",
+	SUBJECT_SCREEN_X = 0.3, -- where the rig sits across the screen (0 left, 1 right)
+	BUTTON_STEP = 0.14,     -- how far below SHOP the INVENTORY button sits (screen height)
+}
+
 -- ========== Mobile touch controls ==========
 -- Default on-screen button layout, tuned for thumb reach (Roblox thumb-zone
 -- guidance: keep frequent buttons in the bottom corners, clear of the jump
@@ -244,8 +253,6 @@ GameConfig.SHOP = {
 	-- ReplicatedStorage folder that holds the Accessory instances named by
 	-- ACCESSORY cosmetics' `accessory` field (kept in the place, not in Rojo)
 	ACCESSORY_FOLDER = "Accessories",
-	-- label of the extra tab that shows your avatar and everything you own
-	INVENTORY_LABEL = "Inventory",
 }
 
 GameConfig.COSMETICS = {
