@@ -28,6 +28,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local ChainSim = require(script.Parent:WaitForChild("ChainSim"))
+local GameConfig = require(ReplicatedStorage:WaitForChild("BaldiShared"):WaitForChild("GameConfig"))
 
 local ANCHOR_NAME = "ChainAnchor"
 local LINK_TEMPLATE = "ChainLink"
@@ -122,6 +123,17 @@ local function addCharm(anchor, tip)
 		return
 	end
 	charm:PivotTo(hook.WorldCFrame * own.WorldCFrame:Inverse() * charm:GetPivot())
+	-- a Canvas charm shows the player's picked image on its ImageLabels
+	local imageId = tonumber(anchor:GetAttribute("CharmImage")) or 0
+	if imageId > 0 then
+		local cfg = GameConfig.CANVAS_CHARM or {}
+		local image = (cfg.IMAGE_FORMAT or "rbxthumb://type=Asset&id=%d&w=420&h=420"):format(imageId)
+		for _, d in ipairs(charm:GetDescendants()) do
+			if d:IsA("ImageLabel") and d:FindFirstAncestorOfClass("SurfaceGui") then
+				d.Image = image
+			end
+		end
+	end
 	charm.Parent = tip
 end
 

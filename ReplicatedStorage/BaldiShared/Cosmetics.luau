@@ -173,4 +173,14 @@ function Cosmetics.charmModel(equippedMap, ownedSet)
 	return (charm and type(charm.charm) == "string") and charm.charm or ""
 end
 
+-- true while the worn chain carries a `canvas` charm (one that shows a
+-- player-picked image)
+function Cosmetics.canvasWorn(equippedMap, ownedSet)
+	if not Cosmetics.charmHolder(equippedMap, ownedSet) then
+		return false
+	end
+	local charm = Cosmetics.equippedFor("CHARM", equippedMap, ownedSet)
+	return charm ~= nil and charm.canvas == true
+end
+
 return Cosmetics

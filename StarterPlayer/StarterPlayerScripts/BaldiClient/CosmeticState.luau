@@ -23,6 +23,7 @@ function CosmeticState.init(ctx)
 
 	local owned = {} -- { [id] = true }
 	local equipped = {} -- { [target] = id }
+	local charmImage = 0 -- the Canvas charm's image id
 	local listeners = {}
 
 	-- Replace the held state from a StatsData payload's `cosmetics` field and
@@ -30,7 +31,9 @@ function CosmeticState.init(ctx)
 	function self.apply(payload)
 		owned = {}
 		equipped = {}
+		charmImage = 0
 		if type(payload) == "table" then
+			charmImage = tonumber(payload.charmImage) or 0
 			if type(payload.owned) == "table" then
 				for id, isOwned in pairs(payload.owned) do
 					if isOwned then
@@ -78,6 +81,19 @@ function CosmeticState.init(ctx)
 	-- true while a worn accessory takes a charm (`charms = true`)
 	function self.charmSlotOpen()
 		return Cosmetics.charmHolder(equipped, owned) ~= nil
+	end
+
+	-- true while the worn chain carries a Canvas charm
+	function self.canvasWorn()
+		return Cosmetics.canvasWorn(equipped, owned)
+	end
+
+	function self.getCharmImage()
+		return charmImage
+	end
+
+	function self.requestCharmImage(text)
+		ctx.remotes.SetCharmImage:FireServer(text)
 	end
 
 	-- fire callback now is the caller's job; this just registers for changes

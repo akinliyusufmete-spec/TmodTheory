@@ -104,6 +104,15 @@ GameConfig.INVENTORY = {
 	BUTTON_STEP = 0.14,     -- how far below SHOP the INVENTORY button sits (screen height)
 }
 
+-- The Canvas charm: players type an image or decal id in the Inventory, and
+-- every ImageLabel in the charm shows it, for everyone who sees the chain.
+-- Shown through rbxthumb, so decal ids work too and only images Roblox has
+-- approved ever appear (anything pending or rejected shows blank).
+GameConfig.CANVAS_CHARM = {
+	IMAGE_FORMAT = "rbxthumb://type=Asset&id=%d&w=420&h=420",
+	COOLDOWN = 3, -- seconds between changes
+}
+
 -- ========== Mobile touch controls ==========
 -- Default on-screen button layout, tuned for thumb reach (Roblox thumb-zone
 -- guidance: keep frequent buttons in the bottom corners, clear of the jump
@@ -321,7 +330,15 @@ GameConfig.COSMETICS = {
 
 	-- ============ Charms (hang from the Chain) ============
 	-- `charm` = the Model's name in ReplicatedStorage.ChainCharms
-	{ id = "charm_starter", target = "CHARM", displayName = "Starter Charm", description = "Everyone gets one.", price = 0, color = { 205, 160, 60 }, image = "", charm = "StarterCharm", default = true },
+	{ id = "charm_starter", target = "CHARM", displayName = "Newbie Rewards", description = "Everyone gets one after qualification", price = 700, color = { 205, 160, 60 }, image = "rbxassetid://2120012333", charm = "NotebookCharm", default = true },
+	{ id = "charm_SilverSword", target = "CHARM", displayName = "Silver's Sword", description = "Some say it was used by some kind of.. ''pursuer''.", price = 1500, color = { 205, 160, 60 }, image = "", charm = "SilversSword", default = true },
+	{ id = "charm_GuyHat", target = "CHARM", displayName = "Guy's Top Hat", description = "'The only physical thing we have left from Guy. After what happened to him..'", price = 1337, color = { 205, 160, 60 }, image = "", charm = "GuysHat", default = true },
+	{ id = "charm_ChatHat", target = "CHARM", displayName = "Chat Revives Top Hat", description = "Wait this is kinda luxurious actually", price = 7777, color = { 205, 160, 60 }, image = "", charm = "ChatRevivesHat", default = true },
+	{ id = "charm_ChatStaff", target = "CHARM", displayName = "Chat Revives Staff", description = "I lowk got this while trying to get perm buddha but this looks pretty cool actually.", price = 7777, color = { 205, 160, 60 }, image = "", charm = "ChatRevivesStaff", default = true },
+	{ id = "charm_ChainCrown", target = "CHARM", displayName = "Chain's Crown", description = "'Look I don't even know what he even looked like before turning into that pale white horse-looking abomination!'", price = 2222, color = { 205, 160, 60 }, image = "", charm = "ChainsCrown", default = true },
+	{ id = "charm_Canvas", target = "CHARM", displayName = "Empty Canvas", description = "Everyone can become an Artist. Even you!", price = 3000, color = { 205, 160, 60 }, image = "", charm = "CanvasCharm", canvas = true, default = true },
+	-- `canvas = true`: the charm has a SurfaceGui ImageLabel that shows an image
+	-- the player picks by id in the Inventory (see GameConfig.CANVAS_CHARM)
 	-- a shop charm:
 	-- { id = "charm_apple", target = "CHARM", displayName = "Apple", description = "For the teacher.", price = 150, color = { 220, 60, 60 }, image = "", charm = "Apple" },
 	-- a badge charm (not sold):
@@ -938,6 +955,7 @@ GameConfig.REMOTE_NAMES = {
 	"SaveSettings", -- client persists its preferences (stopwatch toggle, SFX volume)
 	"BuyCosmetic", -- client buys a cosmetic by id
 	"EquipCosmetic", -- client equips an owned cosmetic by id
+	"SetCharmImage", -- client sets the Canvas charm's image id (string; "" clears it)
 	"ModifierPunch", -- Grand Bully modifier: "I threw a punch" (server checks cooldown/range/cone)
 	-- server -> client
 	"GameCountdown",

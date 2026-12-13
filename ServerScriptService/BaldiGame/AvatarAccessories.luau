@@ -102,11 +102,19 @@ function AvatarAccessories.init(ctx)
 
 		-- hang the equipped charm on every worn chain
 		local charm = Cosmetics.charmModel(profile.equippedCosmetics, profile.ownedCosmetics)
+		local charmImage = Cosmetics.canvasWorn(profile.equippedCosmetics, profile.ownedCosmetics)
+				and (profile.charmImage or 0)
+			or 0
 		for _, child in ipairs(character:GetChildren()) do
 			if child:IsA("Accessory") and child:GetAttribute(TAG) then
 				for _, d in ipairs(child:GetDescendants()) do
-					if d:IsA("Attachment") and d.Name == "ChainAnchor" and d:GetAttribute("Charm") ~= charm then
-						d:SetAttribute("Charm", charm)
+					if d:IsA("Attachment") and d.Name == "ChainAnchor" then
+						if d:GetAttribute("Charm") ~= charm then
+							d:SetAttribute("Charm", charm)
+						end
+						if d:GetAttribute("CharmImage") ~= charmImage then
+							d:SetAttribute("CharmImage", charmImage)
+						end
 					end
 				end
 			end

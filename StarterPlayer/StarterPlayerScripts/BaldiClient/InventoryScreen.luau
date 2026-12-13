@@ -20,6 +20,9 @@
 	                                    OwnedScroll (the list; its children are
 	                                    previews, cleared at runtime)
 	  ModeChoosingFrame.InventoryButton opens it
+	  InventoryFrame.CanvasBox          shown while a Canvas charm is worn:
+	                                    IdBox (TextBox), ApplyButton, Preview
+	                                    (ImageLabel); built here if missing
 	If InventoryFrame is missing, one is made from the ShopFrame instead.
 
 	MenuController uses it in two steps:
@@ -155,12 +158,14 @@ function InventoryScreen.new(opts)
 	opts.player.CharacterAdded:Connect(watchCharacter)
 	watchCharacter(opts.player.Character)
 
+	self:_setupCanvasBox()
 	self:refresh()
 	return self
 end
 
 function InventoryScreen:setVisible(visible)
 	self.visible = visible
+	self:_refreshCanvasBox()
 	if visible then
 		if self.list then
 			self.list.CanvasPosition = Vector2.zero
@@ -353,6 +358,109 @@ function InventoryScreen:refresh()
 	end
 	for _, card in ipairs(self.cards) do
 		card.refresh()
+	end
+	self:_refreshCanvasBox()
+end
+
+-- ---------- Canvas charm picture ----------
+
+local function canvasImage(cfg, id)
+	if not id or id <= 0 then
+		return ""
+	end
+	return (cfg.IMAGE_FORMAT or "rbxthumb://type=Asset&id=%d&w=420&h=420"):format(id)
+end
+
+-- a plain fallback, only used when the place has no InventoryFrame.CanvasBox
+local function buildCanvasBox(frame)
+	local box = Instance.new("Frame")
+	box.Name = "CanvasBox"
+	box.AnchorPoint = Vector2.new(0.5, 1)
+	box.Position = UDim2.fromScale(0.3, 0.95)
+	box.Size = UDim2.fromScale(0.34, 0.12)
+	box.BackgroundColor3 = Color3.fromRGB(30, 30, 34)
+	box.BackgroundTransparency = 0.2
+	Instance.new("UICorner", box).CornerRadius = UDim.new(0.15, 0)
+
+	local preview = Instance.new("ImageLabel")
+	preview.Name = "Preview"
+	preview.AnchorPoint = Vector2.new(0, 0.5)
+	preview.Position = UDim2.fromScale(0.03, 0.5)
+	preview.Size = UDim2.fromScale(0.8, 0.8)
+	preview.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	preview.BackgroundColor3 = Color3.fromRGB(235, 225, 200)
+	preview.ScaleType = Enum.ScaleType.Fit
+	preview.Parent = box
+
+	local idBox = Instance.new("TextBox")
+	idBox.Name = "IdBox"
+	idBox.AnchorPoint = Vector2.new(0, 0.5)
+	idBox.Position = UDim2.fromScale(0.25, 0.5)
+	idBox.Size = UDim2.fromScale(0.45, 0.6)
+	idBox.BackgroundColor3 = Color3.fromRGB(245, 245, 240)
+	idBox.TextColor3 = Color3.fromRGB(30, 30, 34)
+	idBox.PlaceholderText = "Image or decal ID"
+	idBox.Text = ""
+	idBox.ClearTextOnFocus = false
+	idBox.TextScaled = true
+	idBox.Font = Enum.Font.Kalam
+	Instance.new("UICorner", idBox).CornerRadius = UDim.new(0.2, 0)
+	idBox.Parent = box
+
+	local apply = Instance.new("TextButton")
+	apply.Name = "ApplyButton"
+	apply.AnchorPoint = Vector2.new(1, 0.5)
+	apply.Position = UDim2.fromScale(0.97, 0.5)
+	apply.Size = UDim2.fromScale(0.24, 0.6)
+	apply.BackgroundColor3 = Color3.fromRGB(240, 150, 40)
+	apply.TextColor3 = Color3.fromRGB(255, 255, 255)
+	apply.Text = "APPLY"
+	apply.TextScaled = true
+	apply.Font = Enum.Font.Kalam
+	Instance.new("UICorner", apply).CornerRadius = UDim.new(0.2, 0)
+	apply.Parent = box
+
+	box.Parent = frame
+	return box
+end
+
+function InventoryScreen:_setupCanvasBox()
+	local box = self.frame:FindFirstChild("CanvasBox") or buildCanvasBox(self.frame)
+	local idBox = box:FindFirstChild("IdBox", true)
+	local apply = box:FindFirstChild("ApplyButton", true)
+	if not (idBox and idBox:IsA("TextBox")) then
+		warn("[InventoryScreen] CanvasBox needs a TextBox named IdBox")
+		return
+	end
+	self.canvasBox, self.canvasIdBox = box, idBox
+	self.canvasPreview = box:FindFirstChild("Preview", true)
+	box.Visible = false
+
+	local function submit()
+		self.opts.cosmeticState.requestCharmImage(idBox.Text)
+	end
+	idBox.FocusLost:Connect(function(enterPressed)
+		if enterPressed then
+			submit()
+		end
+	end)
+	if apply and apply:IsA("GuiButton") then
+		apply.Activated:Connect(submit)
+	end
+end
+
+function InventoryScreen:_refreshCanvasBox()
+	if not self.canvasBox then
+		return
+	end
+	local state = self.opts.cosmeticState
+	self.canvasBox.Visible = self.visible and state.canvasWorn()
+	local id = state.getCharmImage()
+	if not self.canvasIdBox:IsFocused() then
+		self.canvasIdBox.Text = id > 0 and tostring(id) or ""
+	end
+	if self.canvasPreview and self.canvasPreview:IsA("ImageLabel") then
+		self.canvasPreview.Image = canvasImage(self.opts.config.CANVAS_CHARM or {}, id)
 	end
 end
 

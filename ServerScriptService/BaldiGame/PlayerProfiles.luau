@@ -102,6 +102,7 @@ function PlayerProfiles.init(ctx)
 			settings = nil, -- nil = config DEFAULT_SETTINGS (stopwatch, sfxVolume)
 			ownedCosmetics = {}, -- set of purchased cosmetic ids { [id] = true }
 			equippedCosmetics = {}, -- [target] = cosmetic id currently worn
+			charmImage = 0, -- the Canvas charm's image/decal id (0 = none)
 			modifierLoadout = nil, -- nil = nothing picked yet (see sanitizeLoadout)
 		}
 	end
@@ -227,6 +228,10 @@ function PlayerProfiles.init(ctx)
 						end
 					end
 					profile.modifierLoadout = sanitizeLoadout(stored.modifierLoadout)
+					local charmImage = tonumber(stored.charmImage)
+					if charmImage and charmImage >= 0 and charmImage == math.floor(charmImage) then
+						profile.charmImage = charmImage
+					end
 					if type(stored.equippedCosmetics) == "table" then
 						for target, id in pairs(stored.equippedCosmetics) do
 							local cosmetic = Cosmetics.byId(id)
@@ -261,6 +266,7 @@ function PlayerProfiles.init(ctx)
 			settings = profile.settings,
 			ownedCosmetics = profile.ownedCosmetics,
 			equippedCosmetics = profile.equippedCosmetics,
+			charmImage = profile.charmImage,
 			modifierLoadout = profile.modifierLoadout,
 		}
 		local stolen = false
@@ -397,7 +403,7 @@ function PlayerProfiles.init(ctx)
 		for target, id in pairs(profile.equippedCosmetics or {}) do
 			equipped[target] = id
 		end
-		return { owned = owned, equipped = equipped }
+		return { owned = owned, equipped = equipped, charmImage = profile.charmImage or 0 }
 	end
 
 	function self.getCosmetics(player)
@@ -472,6 +478,33 @@ function PlayerProfiles.init(ctx)
 		profile.ownedCosmetics[id] = true
 		markDirty(player)
 		return true
+	end
+
+	-- Set the Canvas charm's picture. `text` is what the player typed: a bare
+	-- id, rbxassetid://id, or a catalog/library link; the first long run of
+	-- digits is the id. "" clears it. Returns ok, message.
+	local charmImageCooldown = {} -- [player] = next allowed change time
+	function self.setCharmImage(player, text)
+		if type(text) ~= "string" or #text > 200 then
+			return false, "That isn't an image id"
+		end
+		if (charmImageCooldown[player] or 0) > os.clock() then
+			return false, "Wait a moment before changing it again"
+		end
+		local id = 0
+		if text:match("%S") then
+			local digits = text:match("%d%d%d%d%d+")
+			id = digits and #digits <= 20 and tonumber(digits) or nil
+			if not id then
+				return false, "That isn't an image id"
+			end
+		end
+		local cfg = ctx.config.CANVAS_CHARM or {}
+		charmImageCooldown[player] = os.clock() + (cfg.COOLDOWN or 3)
+		local profile = self.get(player)
+		profile.charmImage = id
+		markDirty(player)
+		return true, id == 0 and "Canvas cleared" or "Canvas image set"
 	end
 
 	-- ---------- keybinds ----------
@@ -677,6 +710,15 @@ function PlayerProfiles.init(ctx)
 		end
 		ctx.remotes.CosmeticResult:FireClient(player, ok, message, id, "equip")
 		self.sendStats(player) -- refresh equipped set on the client
+	end)
+
+	ctx.remotes.SetCharmImage.OnServerEvent:Connect(function(player, text)
+		local ok, message = self.setCharmImage(player, text)
+		if ok and ctx.accessories then
+			ctx.accessories.refresh(player) -- show the new picture on the worn chain
+		end
+		ctx.remotes.CosmeticResult:FireClient(player, ok, message, nil, "image")
+		self.sendStats(player)
 	end)
 
 	Players.PlayerAdded:Connect(function(player)
