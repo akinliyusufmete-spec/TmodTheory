@@ -120,6 +120,13 @@ ModifierConfig.LIST = {
 		HIT_DISTANCE = 3, -- studs: closer than this = it caught you
 		INVERT_SECONDS = 10, -- movement is inverted this long after a hit
 		RESPAWN_SECONDS = 5, -- the clone comes back this long after a hit
+		NEGATIVE_OUTLINE = false, -- true: inverted outline on the clone, drawn through walls too
+		-- the clone is drawn in a masked ViewportFrame (needs Modifiers.StillYou.MaskCube,
+		-- see MODIFIER_ASSETS.md); false, or no MaskCube: it stands in workspace instead
+		USE_VIEWPORT = true,
+		VIEW_AMBIENT = Color3.fromRGB(200, 200, 200), -- ViewportFrame.Ambient: high = flat, true-to-colour
+		VIEW_LIGHT_COLOR = Color3.fromRGB(140, 140, 140), -- ViewportFrame.LightColor: a little shading
+		VIEW_LIGHT_DIRECTION = Vector3.new(-1, -1, -1), -- ViewportFrame.LightDirection
 	},
 	EvilTheory = {
 		name = "EVIL Theory",

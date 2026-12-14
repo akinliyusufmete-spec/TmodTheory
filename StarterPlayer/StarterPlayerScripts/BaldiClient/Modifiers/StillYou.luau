@@ -10,8 +10,17 @@
 	(still DELAY behind: it just resumes replaying the history).
 
 	The clone:
-	  - a Clone() of the live character, parented to workspace on this client
-	    only (nothing replicates), named StillYouClone
+	  - a Clone() of the live character, named StillYouClone, on this client
+	    only (nothing replicates). Where it lives:
+	      * normally inside BaldiClient.MaskedView: a full-screen
+	        ViewportFrame lined up with the world camera, lit by its own
+	        VIEW_AMBIENT / VIEW_LIGHT_COLOR / VIEW_LIGHT_DIRECTION and never
+	        touched by Lighting post effects. Walls still hide it, per pixel,
+	        through ViewportFrame masking: every world part between the
+	        camera and the clone gets a 0-alpha copy of the MaskCube mesh
+	        (BaldiAssets.Modifiers.StillYou.MaskCube) that cuts the clone
+	        away where the wall is in front of it. See MaskedView.
+	      * in workspace, if there is no MaskCube yet or USE_VIEWPORT is false
 	  - every script, sound, ForceField and prompt stripped
 	  - the Humanoid is KEPT (Shirt / Pants / BodyColors only render on a
 	    model with a Humanoid, and its Animator plays the replayed tracks) but
@@ -23,10 +32,20 @@
 	    animations would show nothing. A stray part that isn't jointed to the
 	    root is anchored on its own so it can't fall away.
 	  - CanCollide / CanTouch / CanQuery off (the camera never pops on it)
-	  - colours inverted: parts, decals, textures, BodyColors, and the tint
-	    of Shirt / Pants / ShirtGraphic (a tint can only darken, so clothing
-	    comes out as dark as its tint inverts to — white tint becomes black,
-	    which reads as the "shadow" version of you)
+	  - colours inverted with BaldiShared.ColorInverter: every BasePart and
+	    BodyColors, including parts that load in later. Clothing, decals,
+	    SurfaceAppearance and textured MeshParts keep their colours (their
+	    tints multiply with a texture, so inverting white would make them
+	    black). Works for any character model.
+	    With Color Inversion also on, the world is already a negative. In
+	    workspace the clone gets inverted twice and comes out in your real
+	    colours, which is what makes it the odd one out. The ViewportFrame
+	    isn't touched by post effects, so there the clone's own inversion
+	    is switched off while Lighting has the TmodWorldInverted attribute,
+	    for the same result.
+	  - optional "negative" outline (NEGATIVE_OUTLINE in ModifierConfig): a
+	    Highlight with an inverted outline drawn on top of everything, so it
+	    also shows the clone through walls
 
 	Movement inversion wraps the default PlayerModule's ControlModule:
 	  1. ControlModule.moveFunction(player, moveVector, relativeToCamera) is
@@ -42,6 +61,12 @@
 
 local RunService = game:GetService("RunService")
 local ContextActionService = game:GetService("ContextActionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Lighting = game:GetService("Lighting")
+
+local ColorInverter = require(ReplicatedStorage:WaitForChild("BaldiShared"):WaitForChild("ColorInverter"))
+local MaskedView = require(script.Parent.Parent:WaitForChild("MaskedView"))
 
 local StillYou = {}
 
@@ -60,10 +85,6 @@ local controls = nil
 local state = nil
 
 -- ---------- helpers ----------
-
-local function invertColor(color)
-	return Color3.new(1 - color.R, 1 - color.G, 1 - color.B)
-end
 
 local function characterParts(player)
 	local character = player.Character
@@ -159,10 +180,45 @@ local function destroyClone(s)
 	for _, animation in pairs(clone.animations) do
 		animation:Destroy()
 	end
+	if clone.uninvert then
+		clone.uninvert()
+	end
 	clone.model:Destroy()
+	if clone.view then
+		clone.view:destroy()
+	end
 end
 
-local function stripAndInvert(model, root)
+-- Color Inversion (or anything else) has turned the whole world negative
+local function worldInverted()
+	return Lighting:GetAttribute("TmodWorldInverted") == true
+end
+
+-- the clone is inverted unless it sits in the ViewportFrame while the world
+-- itself is inverted (see the header). Re-checked every frame.
+local function updateInversion(clone)
+	local want = not (clone.view and worldInverted())
+	if want and not clone.uninvert then
+		clone.uninvert = ColorInverter.bind(clone.model)
+	elseif not want and clone.uninvert then
+		clone.uninvert()
+		clone.uninvert = nil
+	end
+end
+
+-- the 0-alpha cube that masks walls in the ViewportFrame, or nil
+local function maskTemplate(env)
+	if env.def.USE_VIEWPORT == false then
+		return nil
+	end
+	local template = env.assets.find("StillYou", "MaskCube")
+	if template and template:IsA("BasePart") then
+		return template
+	end
+	return nil
+end
+
+local function strip(model, root)
 	for _, item in ipairs(model:GetDescendants()) do
 		if
 			item:IsA("LuaSourceContainer")
@@ -178,28 +234,12 @@ local function stripAndInvert(model, root)
 			item.CanTouch = false
 			item.CanQuery = false
 			item.Massless = true
-			item.Color = invertColor(item.Color)
-		elseif item:IsA("Decal") then -- Texture is a Decal subclass
-			item.Color3 = invertColor(item.Color3)
-		elseif item:IsA("BodyColors") then
-			item.HeadColor3 = invertColor(item.HeadColor3)
-			item.TorsoColor3 = invertColor(item.TorsoColor3)
-			item.LeftArmColor3 = invertColor(item.LeftArmColor3)
-			item.RightArmColor3 = invertColor(item.RightArmColor3)
-			item.LeftLegColor3 = invertColor(item.LeftLegColor3)
-			item.RightLegColor3 = invertColor(item.RightLegColor3)
-		elseif item:IsA("Clothing") or item:IsA("ShirtGraphic") then
-			item.Color3 = invertColor(item.Color3)
-		elseif item:IsA("SurfaceAppearance") then
-			-- newer engines expose a tint on SurfaceAppearance; skip if not
-			pcall(function()
-				item.Color = invertColor(item.Color)
-			end)
 		end
 	end
 end
 
-local function buildClone(character)
+local function buildClone(character, env)
+	local def = env.def
 	local wasArchivable = character.Archivable
 	character.Archivable = true
 	local ok, model = pcall(function()
@@ -217,7 +257,10 @@ local function buildClone(character)
 		return nil
 	end
 
-	stripAndInvert(model, root)
+	strip(model, root)
+	if def.NEGATIVE_OUTLINE then
+		ColorInverter.highlight(model) -- destroyed with the model
+	end
 
 	-- keep the Humanoid for clothing + Animator, but make it inert
 	pcall(function()
@@ -240,7 +283,24 @@ local function buildClone(character)
 	-- where the model's pivot sits relative to the root, so PivotTo can
 	-- place the ROOT exactly on the recorded HumanoidRootPart CFrame
 	local pivotOffset = root.CFrame:ToObjectSpace(model:GetPivot())
-	model.Parent = workspace
+
+	local view = nil
+	local template = maskTemplate(env)
+	if template then
+		view = MaskedView.new({
+			playerGui = env.playerGui,
+			name = "StillYouView",
+			maskTemplate = template,
+			ambient = def.VIEW_AMBIENT,
+			lightColor = def.VIEW_LIGHT_COLOR,
+			lightDirection = def.VIEW_LIGHT_DIRECTION,
+			ignore = { character },
+		})
+		model.Parent = view.world
+		view:setSubject(model)
+	else
+		model.Parent = workspace
+	end
 
 	-- a part with no joint to the root would drop out of the model: anchor it
 	for _, part in ipairs(model:GetDescendants()) do
@@ -252,6 +312,9 @@ local function buildClone(character)
 	return {
 		model = model,
 		root = root,
+		view = view, -- MaskedView, or nil when the clone is in workspace
+		container = model.Parent,
+		uninvert = nil, -- set by updateInversion
 		animator = animator,
 		pivotOffset = pivotOffset,
 		tracks = {}, -- [AnimationId] = AnimationTrack, or false if it failed to load
@@ -525,14 +588,14 @@ function StillYou.step(env, _dt)
 		return
 	end
 
-	if s.clone and not s.clone.model:IsDescendantOf(workspace) then
+	if s.clone and not s.clone.model:IsDescendantOf(s.clone.container) then
 		destroyClone(s) -- something removed it; rebuild
 	end
 	if not s.clone then
 		if not character or now < s.nextBuildAt then
 			return
 		end
-		s.clone = buildClone(character)
+		s.clone = buildClone(character, env)
 		if not s.clone then
 			s.nextBuildAt = now + REBUILD_RETRY
 			return
@@ -540,6 +603,7 @@ function StillYou.step(env, _dt)
 	end
 
 	local clone = s.clone
+	updateInversion(clone)
 	clone.model:PivotTo(cf * clone.pivotOffset)
 	driveTracks(clone, frame, elapsed)
 
