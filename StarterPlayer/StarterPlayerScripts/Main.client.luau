@@ -56,6 +56,7 @@ local INIT_ORDER = {
 	"DeviceUi", -- sizes every screen for this device (+ gamepad menus); before anything animates
 	"NpcAnimatorClient",
 	"CosmeticState",
+	"ChainManager", -- swinging chains on every ChainAnchor (shop accessories)
 	"NotebookSkinner",
 	"HudController",
 	"StaminaController",

@@ -8,7 +8,6 @@ local GameConfig = {}
 
 -- ========== General ==========
 GameConfig.GAME_TITLE = " "
-GameConfig.GAME_SUBTITLE = "defy the mods"
 GameConfig.COUNTDOWN_SECONDS = 3
 GameConfig.FIRST_PERSON = true -- lock camera to first person during a round
 
@@ -95,6 +94,24 @@ GameConfig.MENU_CAMERA = {
 	FIELD_OF_VIEW = 60,
 }
 
+-- The Inventory screen (mode menu -> INVENTORY). Names are searched under
+-- Workspace.Menu; the rig is dressed in your look on your client only.
+GameConfig.INVENTORY = {
+	RIG_NAME = "PlayerCharacterModel",
+	CAMERA_PART = "MODELPREVIEW_CAMERA",
+	SUBJECT_SCREEN_X = 0.3, -- where the rig sits across the screen (0 left, 1 right)
+	BUTTON_STEP = 0.14,     -- how far below SHOP the INVENTORY button sits (screen height)
+}
+
+-- The Canvas charm: players type an image or decal id in the Inventory, and
+-- every ImageLabel in the charm shows it, for everyone who sees the chain.
+-- Shown through rbxthumb, so decal ids work too and only images Roblox has
+-- approved ever appear (anything pending or rejected shows blank).
+GameConfig.CANVAS_CHARM = {
+	IMAGE_FORMAT = "rbxthumb://type=Asset&id=%d&w=420&h=420",
+	COOLDOWN = 3, -- seconds between changes
+}
+
 -- ========== Mobile touch controls ==========
 -- Default on-screen button layout, tuned for thumb reach (Roblox thumb-zone
 -- guidance: keep frequent buttons in the bottom corners, clear of the jump
@@ -134,7 +151,6 @@ GameConfig.ITEMS = {
 	BSODA = {
 		id = "BSODA",
 		displayName = "BSODA",
-		shortLabel = "BSODA",
 		description = "Fires a fizzy blast that knocks a character back 20 studs and stuns it for 3 seconds.",
 		cost = 1,
 		color = { 40, 120, 255 }, -- RGB, built into Color3 where used
@@ -142,7 +158,6 @@ GameConfig.ITEMS = {
 	ZESTY = {
 		id = "ZESTY",
 		displayName = "Zesty Bar",
-		shortLabel = "ZESTY",
 		description = "Instantly restores your stamina to 100 and clears exhaustion.",
 		cost = 1,
 		color = { 250, 200, 40 },
@@ -150,7 +165,6 @@ GameConfig.ITEMS = {
 	SCISSORS = {
 		id = "SCISSORS",
 		displayName = "Safety Scissors",
-		shortLabel = "SNIP",
 		description = "Cut yourself free the instant Silver grabs you — and Silver stays snipped for a while. Only works while grabbed.",
 		cost = 1,
 		color = { 210, 210, 220 },
@@ -158,7 +172,6 @@ GameConfig.ITEMS = {
 	ALARM = {
 		id = "ALARM",
 		displayName = "Alarm Clock",
-		shortLabel = "ALARM",
 		description = "Drops at your feet and rings loudly. ChatRevive can't resist investigating the noise.",
 		cost = 1,
 		color = { 255, 150, 50 },
@@ -202,6 +215,30 @@ GameConfig.ITEM_SPAWNER = {
 --               fall back to the color tint until your art is ready.
 --   default     true marks the baseline look (auto-owned, auto-equipped)
 --
+-- ACCESSORY cosmetics are worn on the player's character instead of reskinning
+-- an item. They add one field:
+--   accessory   the name of an Accessory inside ReplicatedStorage.<SHOP.ACCESSORY_FOLDER>.
+--               The server clones it onto the character (AvatarAccessories) when
+--               it's equipped, so everyone sees it. Leave it out (the free
+--               "None" default) to wear nothing in that slot.
+-- Each accessory `target` is a SLOT: one accessory per slot is worn at a time.
+-- Want a hat AND a chain together? Give hats their own target (e.g. "HAT"),
+-- add it to the Accessories page's `targets`, and give it a free default.
+--
+-- An accessory with a ChainAnchor Attachment in its Handle gets a simulated,
+-- swinging chain on every client (BaldiClient.ChainManager). Give its
+-- cosmetic `charms = true` and it takes a CHARM.
+--
+-- CHARM cosmetics hang below the chain's pin. They add:
+--   charm       the name of a Model in ReplicatedStorage.ChainCharms with an
+--               Attachment named PinPlacementAttachment where it hooks on; it
+--               snaps to the PinPlacementAttachment on the chain's pin
+--   badge       optional: a GameConfig.BADGES.LIST key. The charm isn't sold;
+--               earning that badge unlocks it (leave `price` out)
+--   unlock      optional: the "how to get it" line shown on a locked card
+-- A charm can only be equipped while an accessory with `charms = true` is
+-- worn. The free `default` charm means everyone always has one.
+--
 -- NOTEBOOK skins are image-based and are tinted by the notebook's TYPE color
 -- (red/blue/green/purple) so the "which minigame" cue is preserved — make that
 -- art light/greyscale so the type color reads through it.
@@ -219,13 +256,19 @@ GameConfig.SHOP = {
 		{ id = "consumables", label = "Consumables", targets = { "BSODA", "ZESTY", "ALARM", "SCISSORS" } },
 		{ id = "coins",       label = "Coins",       targets = { "NICKEL" } },
 		{ id = "notebooks",   label = "Notebooks",   targets = { "NOTEBOOK" } },
+		{ id = "accessories", label = "Accessories", targets = { "ACCESSORY", "CHARM" } },
 	},
 	-- section header for targets that aren't in ITEMS (ITEMS targets use their
 	-- own displayName)
 	TARGET_LABELS = {
 		NICKEL = "Nickel",
 		NOTEBOOK = "Notebook",
+		ACCESSORY = "Accessory",
+		CHARM = "Charm",
 	},
+	-- ReplicatedStorage folder that holds the Accessory instances named by
+	-- ACCESSORY cosmetics' `accessory` field (kept in the place, not in Rojo)
+	ACCESSORY_FOLDER = "Accessories",
 }
 
 GameConfig.COSMETICS = {
@@ -274,9 +317,33 @@ GameConfig.COSMETICS = {
 	{ id = "notebook_comp",    target = "NOTEBOOK", displayName = "Tablet",      description = "Brainrot device", price = 120, color = { 220, 220, 225 }, image = "rbxassetid://480045124",                                         sound = "" },
 	{ id = "notebook_graph",   target = "NOTEBOOK", displayName = "Tripple T",        description = "tung tung tung sa huuuuhuhuhuhuhuuur",   price = 180, color = { 225, 235, 230 }, image = "rbxassetid://104359094015436", sound = "rbxassetid://138857089980331" },
 	{ id = "notebook_galaxy",  target = "NOTEBOOK", displayName = "Pixelated",  description = "time to put sharpness on this bad boy",      price = 300, color = { 235, 235, 235 }, image = "rbxassetid://7566388691",       sound = "" },
+
+	-- ============ Accessories ============
+	-- `accessory` = the Accessory's name in ReplicatedStorage.Accessories
+	{ id = "accessory_none",  target = "ACCESSORY", displayName = "None",  description = "Travel light.",              price = 0,   color = { 235, 235, 230 }, image = "", default = true },
+	{ id = "accessory_chain", target = "ACCESSORY", displayName = "Chain", description = "Swings when you run. Drip.", price = 250, color = { 185, 185, 195 }, image = "", accessory = "Chain", charms = true },
+
+	-- ============ Charms (hang from the Chain) ============
+	-- `charm` = the Model's name in ReplicatedStorage.ChainCharms
+	{ id = "charm_starter", target = "CHARM", displayName = "Newbie Rewards", description = "Everyone gets one after qualification", price = 700, color = { 205, 160, 60 }, image = "rbxassetid://2120012333", charm = "NotebookCharm", default = true },
+	{ id = "charm_SilverSword", target = "CHARM", displayName = "Silver's Sword", description = "Some say it was used by some kind of.. ''pursuer''.", price = 1500, color = { 205, 160, 60 }, image = "", charm = "SilversSword", default = true },
+	{ id = "charm_GuyHat", target = "CHARM", displayName = "Guy's Top Hat", description = "'The only physical thing we have left from Guy. After what happened to him..'", price = 1337, color = { 205, 160, 60 }, image = "", charm = "GuysHat", default = true },
+	{ id = "charm_ChatHat", target = "CHARM", displayName = "Chat Revives Top Hat", description = "Wait this is kinda luxurious actually", price = 7777, color = { 205, 160, 60 }, image = "", charm = "ChatRevivesHat", default = true },
+	{ id = "charm_ChatStaff", target = "CHARM", displayName = "Chat Revives Staff", description = "I lowk got this while trying to get perm buddha but this looks pretty cool actually.", price = 7777, color = { 205, 160, 60 }, image = "", charm = "ChatRevivesStaff", default = true },
+	{ id = "charm_ChainCrown", target = "CHARM", displayName = "Chain's Crown", description = "'Look I don't even know what he even looked like before turning into that pale white horse-looking abomination!'", price = 2222, color = { 205, 160, 60 }, image = "", charm = "ChainsCrown", default = true },
+	{ id = "charm_Canvas", target = "CHARM", displayName = "Empty Canvas", description = "Everyone can become an Artist. Even you!", price = 3000, color = { 205, 160, 60 }, image = "", charm = "CanvasCharm", canvas = true, default = true },
+	{ id = "charm_Basic", target = "CHARM", displayName = "Baseium", description = "Material forged from the tether from this world. Used for awards.", price = 0, color = { 205, 160, 60 }, image = "", charm = "Baseium", canvas = true, default = true },
+	{ id = "charm_Moderate", target = "CHARM", displayName = "Moderatium", description = "Material harvested from the beings of this world. Used for higher awards.", price = 0, color = { 205, 160, 60 }, image = "", charm = "Moderatium", canvas = true, default = true },
+	{ id = "charm_Ultimate", target = "CHARM", displayName = "Ultimatium", description = "Material so rare there are only a few pieces left within this world. Used for awarding extreme succession.", price = 0, color = { 205, 160, 60 }, image = "", charm = "Ultimatium", canvas = true, default = true },
+	{ id = "charm_Tmod", target = "CHARM", displayName = "TMOD Award", description = "Only one of them was created within this world. Shows extreme passion and dedication.", price = 0, color = { 205, 160, 60 }, image = "", charm = "Tmodium", canvas = true, default = true },
+	-- `canvas = true`: the charm has a SurfaceGui ImageLabel that shows an image
+	-- the player picks by id in the Inventory (see GameConfig.CANVAS_CHARM)
+	-- a shop charm:
+	-- { id = "charm_apple", target = "CHARM", displayName = "Apple", description = "For the teacher.", price = 150, color = { 220, 60, 60 }, image = "", charm = "Apple" },
+	-- a badge charm (not sold):
+	-- { id = "charm_crown", target = "CHARM", displayName = "Crown", description = "Escaped once.", color = { 240, 200, 60 }, image = "", charm = "Crown", badge = "TMOD_THEORY", unlock = "Win a game" },
 }
 
-GameConfig.INVENTORY_SLOTS = 2
 GameConfig.PICKUP_RADIUS = 3.5 -- walking this close to a NICKEL grabs it (items use the prompt below)
 
 -- World item pickups: a ProximityPrompt on each item. Press the key / gamepad
@@ -293,7 +360,6 @@ GameConfig.PICKUP_PROMPT = {
 	NICKELS_WALKOVER = false, -- nickels stay walk-over; false = nickels get a prompt too
 }
 
-GameConfig.VENDING_CLOSE_DISTANCE = 9 -- vending popup closes past this distance
 GameConfig.NICKELS_AT_ROUND_START = 4 -- scattered in the halls so a fresh run can buy something
 GameConfig.WORLD_ITEMS_AT_ROUND_START = true -- one free BSODA + Zesty hidden in the school
 
@@ -318,7 +384,6 @@ GameConfig.BSODA_PROJECTILE = {
 	-- legacy knockback shove, still used by Silver's scissor-snip (NpcBase:stun)
 	PUSH_STUDS = 20,
 	PUSH_DURATION = 0.5,
-	STUN_SECONDS = 3,
 }
 
 GameConfig.ALARM_CLOCK = {
@@ -359,7 +424,6 @@ GameConfig.GRADES = {
 GameConfig.HEAT = {
 	ENABLED = true,
 	CURVE = 1.8, -- >1 back-loads the dread toward the final notebooks
-	REPATH_FAST = 0.1, -- ChatRevive's repath interval at full heat (from NPC.REPATH_INTERVAL)
 	SWEEPER_WAIT_SCALE = 0.45, -- sweeper rest time shrinks to this fraction at full heat
 	SILVER_SIGHT_BONUS = 18, -- studs added to Silver's sight range at full heat
 	-- heat may exceed 1, up to this, while the Summer Classes modifier is on
@@ -574,12 +638,11 @@ GameConfig.NPC = {
 		-- hunts relentlessly. Set false to require line of sight within
 		-- SIGHT_RANGE instead.
 		OMNISCIENT = false, -- true = old always-knows-where-you-are behaviour
-		ROAM_SPEED = 14, -- with CHASE_SPEED, only sets where his Walk/Chase animations switch:
-		CHASE_SPEED = 28, -- he moves by slap dashes (see Baldi movement below)
-		ENRAGED_CHASE_SPEED = 34,
-		ENRAGED_SIGHT_INTERVAL = 0.12,
+		DASH_SPEED = 25, -- how fast each dash moves him while chasing
 		SIGHT_RANGE = 90, -- studs, calm (grows to SIGHT_RANGE_ENRAGED with heat)
+		SIGHT_RANGE_ENRAGED = 1000, -- sight range at full heat
 		SIGHT_INTERVAL = 0.25, -- how often he re-picks the nearest target
+		ENRAGED_SIGHT_INTERVAL = 0.12, -- ...once enraged
 		MEMORY_SECONDS = 6, -- chases last-known position this long after losing sight
 		CATCH_DISTANCE = 4,
 
@@ -591,55 +654,6 @@ GameConfig.NPC = {
 		-- way through (narrow doors, desk rows). Keep it above his dash sphere radius (1.5).
 		PATH_REUSE_DISTANCE = 3, -- reuse the last route while the goal moved less than this...
 		PATH_REUSE_SECONDS = 1, -- ...and the route is younger than this (fewer ComputeAsync calls)
-
-		-- ----- Baldi movement -----
-		-- He never glides. Each slap his Dash animation (CharacterConfig) plays
-		-- once: he stands through the wind-up, and on its "DashAttack" event
-		-- marker he slaps and dashes DASH_STUDS further along his route (one
-		-- route per goal, through corners and doorways), then stands until the
-		-- next slap. Within CLOSE_RANGE of his target the slap gap is the normal
-		-- one (SLAP_INTERVAL -> SLAP_INTERVAL_FAST as notebooks are collected);
-		-- further away he dashes more often and quicker, reaching
-		-- FAR_SLAP_INTERVAL / FAR_DASH_SPEED at FAR_RANGE. He re-reads where his
-		-- target is every RETARGET_SECONDS (sooner when he reaches the old spot,
-		-- gets stuck, or hears Guy's scream), heading for where you WERE.
-		DASH_STUDS = 7,             -- ground covered per dash, along the route
-		DASH_SPEED = 25,            -- WalkSpeed during a dash up close
-		FAR_DASH_SPEED = 38,        -- ...rising to this when far away
-		CLOSE_RANGE = 15,           -- studs: within this the dashes are the normal Baldi beat
-		FAR_RANGE = 80,             -- studs: at (and past) this he dashes as often as he can
-		FAR_SLAP_INTERVAL = 0.25,   -- seconds between slaps when far away
-		RETARGET_SECONDS = 0.6,       -- how often he re-reads where his target is
-		SLAP_INTERVAL = 0.85,       -- seconds between slaps at 0 heat (calm, very beatable)
-		SLAP_INTERVAL_FAST = 0.32,  -- seconds between slaps at full heat / enraged (relentless)
-		-- the Dash animation's timing is read off the animation itself; these
-		-- only cover a failed read (length, and when DashAttack happens, at 1x)
-		DASH_ANIM_LENGTH = 0.95,
-		DASH_MARKER_AT = 0.833,
-
-		-- ----- hunting (reworked AI) -----
-		SIGHT_RANGE_ENRAGED = 1000,  -- sight range at full heat
-		HUNCH_INTERVAL = 10,         -- seconds between "hearing" where you are, calm
-		HUNCH_INTERVAL_FAST = 1.2,  -- ...at full heat
-		LEAD_SECONDS = 0.6,         -- how far ahead of your run he aims
-		LUNGE_RANGE = 14,           -- within this, his slap is a telegraphed lunge
-		LUNGE_STUDS = 14,           -- lunge dash length (vs. DASH_STUDS)
-		LUNGE_WINDUP_SCALE = 1.35,  -- longer wind-up = the telegraph
-		LUNGE_SPEED_SCALE = 1.4,
-		SEARCH_SECONDS = 10,        -- how long he sweeps after losing you
-		SEARCH_SPOTS = 3,           -- waypoints he checks
-		SEARCH_RADIUS = 60,         -- studs (walking distance with the graph)
-		USE_DIJKSTRA = false,        -- Dijkstra over the Waypoints graph for long routes
-		GRAPH_MIN_DISTANCE = 80,    -- studs: shorter routes use PathfindingService first
-		HEAD_ON = true,             -- charge straight at the player when there's a clear line
-		ATTACK_RANGE = 45,          -- studs
-		ATTACK_SPEED = 65,          -- studs/s during the charge
-		ATTACK_OVERSHOOT = 8,       -- studs past where you stood before it counts as a miss
-		ATTACK_TURN_RATE = 90,      -- deg/s he can steer mid-charge
-		ATTACK_COOLDOWN = 1.5,      -- s between charges
-		ATTACK_MIN_BEAT = 0.55,     -- s minimum wind-up (the tell)
-		ATTACK_WINDUP_SCALE = 1.35,
-		ATTACK_RADIUS = 1.5,        -- spherecast radius for wall hits
 	},
 	LP = {
 		NAME = "LP",
@@ -752,7 +766,6 @@ GameConfig.NPC = {
 	-- then he scurries off and poses somewhere else.
 	GUY = {
 		NAME = "Guy",
-		SCURRY_SPEED = 35, -- how fast he flees after being revealed
 		SCURRY_SECONDS = 6, -- how long he runs before re-posing
 		REPOSE_DELAY = 6, -- seconds after fleeing before he poses again
 		PING_SECONDS = 6, -- how long the hunter knows your exact position
@@ -886,6 +899,7 @@ GameConfig.REMOTE_NAMES = {
 	"SaveSettings", -- client persists its preferences (stopwatch toggle, SFX volume)
 	"BuyCosmetic", -- client buys a cosmetic by id
 	"EquipCosmetic", -- client equips an owned cosmetic by id
+	"SetCharmImage", -- client sets the Canvas charm's image id (string; "" clears it)
 	"ModifierPunch", -- Grand Bully modifier: "I threw a punch" (server checks cooldown/range/cone)
 	-- server -> client
 	"GameCountdown",

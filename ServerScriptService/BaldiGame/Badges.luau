@@ -15,6 +15,9 @@
 	  checkCosmetics(player, owned)    after a shop purchase (PlayerProfiles)
 	  owns(player, key) -> bool        owns badge LIST[key]? (ModifierService unlock; may yield)
 
+	Cosmetics with a `badge` key (charms) are unlocked in the player's profile
+	when they join owning that badge and the moment it's awarded.
+
 	Players who join also get anything their profile already earned (wins,
 	skins bought before badges existed). What each player owns is read once
 	per join (CheckUserBadgesAsync) and kept up to date, so nothing is
@@ -98,6 +101,29 @@ function Badges.init(ctx)
 		return ownedSet(player)[badge.id] == true
 	end
 
+	-- ---------- badge cosmetics ----------
+
+	-- unlock every cosmetic whose `badge` the player owns; tell the client
+	local function grantBadgeCosmetics(player)
+		if not (ctx.profiles and ctx.profiles.grantCosmetic) then
+			return
+		end
+		local set = ownedSet(player)
+		local granted = false
+		for _, cosmetic in ipairs(Cosmetics.all()) do
+			local badge = cosmetic.badge and list[cosmetic.badge]
+			if badge and badge.id and set[badge.id] and player.Parent then
+				if ctx.profiles.grantCosmetic(player, cosmetic.id) then
+					granted = true
+					print(string.format("[Tmod] %s unlocked %s", player.Name, cosmetic.displayName or cosmetic.id))
+				end
+			end
+		end
+		if granted and ctx.profiles.sendStats then
+			ctx.profiles.sendStats(player)
+		end
+	end
+
 	-- ---------- awarding ----------
 
 	local award
@@ -128,6 +154,7 @@ function Badges.init(ctx)
 		if ok and result then
 			set[badge.id] = true
 			print(string.format("[Tmod] %s earned the badge \"%s\"", player.Name, badge.name or key))
+			grantBadgeCosmetics(player)
 			if key ~= COMPLETIONIST then
 				checkCompletionist(player)
 			end
@@ -262,6 +289,7 @@ function Badges.init(ctx)
 			end
 			if player.Parent then
 				checkCompletionist(player)
+				grantBadgeCosmetics(player) -- badges earned before charms existed
 			end
 		end)
 	end

@@ -44,8 +44,8 @@ function Cosmetics.isOwned(cosmetic, ownedSet)
 	if not cosmetic then
 		return false
 	end
-	if cosmetic.default or (cosmetic.price or 0) <= 0 then
-		return true
+	if cosmetic.default or (not cosmetic.badge and (cosmetic.price or 0) <= 0) then
+		return true -- free; badge cosmetics are only owned once unlocked
 	end
 	return ownedSet ~= nil and ownedSet[cosmetic.id] == true
 end
@@ -116,6 +116,71 @@ end
 -- The equipped skin's spray tint for a target, or nil for the default look.
 function Cosmetics.sprayColorFor(target, equippedMap, ownedSet)
 	return Cosmetics.sprayColorOf(Cosmetics.equippedFor(target, equippedMap, ownedSet))
+end
+
+-- ---------- accessories ----------
+
+-- Accessory slots: every target that has at least one cosmetic with an
+-- `accessory` field. Built once so slots scale with the config.
+local accessoryTargets = {}
+do
+	local seen = {}
+	for _, cosmetic in ipairs(GameConfig.COSMETICS) do
+		if cosmetic.accessory and not seen[cosmetic.target] then
+			seen[cosmetic.target] = true
+			table.insert(accessoryTargets, cosmetic.target)
+		end
+	end
+end
+
+function Cosmetics.accessoryTargets()
+	return accessoryTargets
+end
+
+-- The accessory cosmetics a player is wearing right now: one per slot at most,
+-- skipping slots whose equipped cosmetic wears nothing (the "None" default).
+function Cosmetics.wornAccessories(equippedMap, ownedSet)
+	local worn = {}
+	for _, target in ipairs(accessoryTargets) do
+		local cosmetic = Cosmetics.equippedFor(target, equippedMap, ownedSet)
+		if cosmetic and type(cosmetic.accessory) == "string" and cosmetic.accessory ~= "" then
+			table.insert(worn, cosmetic)
+		end
+	end
+	return worn
+end
+
+-- ---------- charms ----------
+
+-- The worn accessory that takes a charm (`charms = true`), or nil: a charm
+-- slot is only open while one is worn.
+function Cosmetics.charmHolder(equippedMap, ownedSet)
+	for _, cosmetic in ipairs(Cosmetics.wornAccessories(equippedMap, ownedSet)) do
+		if cosmetic.charms then
+			return cosmetic
+		end
+	end
+	return nil
+end
+
+-- The charm model (in ReplicatedStorage.ChainCharms) the worn chain should
+-- carry ("" for none).
+function Cosmetics.charmModel(equippedMap, ownedSet)
+	if not Cosmetics.charmHolder(equippedMap, ownedSet) then
+		return ""
+	end
+	local charm = Cosmetics.equippedFor("CHARM", equippedMap, ownedSet)
+	return (charm and type(charm.charm) == "string") and charm.charm or ""
+end
+
+-- true while the worn chain carries a `canvas` charm (one that shows a
+-- player-picked image)
+function Cosmetics.canvasWorn(equippedMap, ownedSet)
+	if not Cosmetics.charmHolder(equippedMap, ownedSet) then
+		return false
+	end
+	local charm = Cosmetics.equippedFor("CHARM", equippedMap, ownedSet)
+	return charm ~= nil and charm.canvas == true
 end
 
 return Cosmetics

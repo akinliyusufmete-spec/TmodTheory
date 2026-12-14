@@ -12,6 +12,9 @@
 	                     settings, keybinds and records appear. "Next page"
 	                     turns to Chat Revive's note (NoteLeft/RightPage).
 	  ShopFrame          cosmetics: tabs, sections, cards from GameConfig.
+	  InventoryFrame     built in code (BaldiClient.InventoryScreen): the
+	                     camera visits the 3D InventoryRoom, where a rig wears
+	                     your look, beside a list of everything you own.
 	  CountdownFrame     "Get ready" 3-2-1 between Play and spawning.
 	  WinFrame/LoseFrame the chalkboard drops in, then the report card shows.
 
@@ -70,6 +73,9 @@ function MenuController.init(ctx)
 	local countdownFrame = gui:WaitForChild("CountdownFrame")
 	local winFrame = gui:WaitForChild("WinFrame")
 	local loseFrame = gui:WaitForChild("LoseFrame")
+	local InventoryScreen = require(script.Parent:WaitForChild("InventoryScreen"))
+	local inventoryFrame = InventoryScreen.makeFrame(shopFrame, gui)
+	local inventory = nil -- the InventoryScreen, built once the shop's cards exist
 	local announceLabel = fx.gui("ToastGui"):WaitForChild("AnnounceLabel")
 
 	-- ---------- artwork showcase (GameConfig.ARTWORK_SHOWCASE) ----------
@@ -247,7 +253,11 @@ function MenuController.init(ctx)
 	-- nil = hand the camera back to the game
 	local function setCamera(mode)
 		stopHold()
-		local getCFrame = (mode == "title" and titleCFrame) or (mode == "board" and boardCFrame) or nil
+		local getCFrame = (mode == "title" and titleCFrame) or (mode == "board" and boardCFrame)
+			or (mode == "inventory" and function()
+				return inventory and inventory:cameraCFrame()
+			end)
+			or nil
 		if getCFrame then
 			holdConn = RunService.RenderStepped:Connect(function()
 				local camera = Workspace.CurrentCamera
@@ -305,6 +315,7 @@ function MenuController.init(ctx)
 		faculty = { chalkBg, facultyFrame },
 		settings = { settingsFrame },
 		shop = { shopFrame },
+		inventory = { inventoryFrame },
 		countdown = { countdownFrame },
 		win = { winFrame },
 		lose = { loseFrame },
@@ -315,9 +326,10 @@ function MenuController.init(ctx)
 		faculty = "board",
 		settings = "board",
 		shop = "board",
+		inventory = "inventory",
 		countdown = "board",
 	}
-	local ALL_FRAMES = { playFrame, modeFrame, chalkBg, facultyFrame, settingsFrame, shopFrame, countdownFrame, winFrame, loseFrame }
+	local ALL_FRAMES = { playFrame, modeFrame, chalkBg, facultyFrame, settingsFrame, shopFrame, inventoryFrame, countdownFrame, winFrame, loseFrame }
 	local current = nil
 
 	local function setScreen(name)
@@ -330,6 +342,33 @@ function MenuController.init(ctx)
 			frame.Visible = show[frame] == true
 		end
 		setCamera(CAMERA_FOR[name])
+		if inventory then
+			inventory:setVisible(name == "inventory")
+		end
+	end
+
+	-- INVENTORY on the mode screen: a copy of the SHOP button, one step below it
+	do
+		local shopButton = modeFrame:FindFirstChild("ShopButton")
+		if shopButton and not modeFrame:FindFirstChild("InventoryButton") then
+			local step = (ctx.config.INVENTORY and ctx.config.INVENTORY.BUTTON_STEP) or 0.14
+			local function below(position)
+				return UDim2.new(position.X.Scale, position.X.Offset, position.Y.Scale + step, position.Y.Offset)
+			end
+			local button = shopButton:Clone()
+			button.Name = "InventoryButton"
+			button.Position = below(shopButton.Position)
+			local design = button:GetAttribute("DesignPosition")
+			if typeof(design) == "UDim2" then
+				button:SetAttribute("DesignPosition", below(design)) -- DeviceUi re-applies this
+			end
+			local label = button:FindFirstChild("Label")
+			if label and label:IsA("TextLabel") then
+				label.TextScaled = true
+			end
+			setButtonText(button, "INVENTORY")
+			button.Parent = modeFrame
+		end
 	end
 
 	-- the mode screen's items, top to bottom (captured before anything moves)
@@ -682,17 +721,23 @@ function MenuController.init(ctx)
 	local shopToast = shopFrame:WaitForChild("ToastLabel")
 	shopToast.TextTransparency = 1
 
+	-- the Inventory screen has its own copy of the toast
+	local toasts = { shopToast, inventoryFrame:FindFirstChild("ToastLabel") }
 	local shopToastThread = nil
 	local function flashShopToast(text, good)
 		if shopToastThread then
 			task.cancel(shopToastThread)
 			shopToastThread = nil
 		end
-		shopToast.Text = text
-		shopToast.TextColor3 = good and Color3.fromRGB(160, 235, 150) or Color3.fromRGB(255, 140, 130)
-		shopToast.TextTransparency = 0
+		for _, toast in ipairs(toasts) do
+			toast.Text = text
+			toast.TextColor3 = good and Color3.fromRGB(160, 235, 150) or Color3.fromRGB(255, 140, 130)
+			toast.TextTransparency = 0
+		end
 		shopToastThread = task.delay(2.2, function()
-			fx.tween(shopToast, 0.5, { TextTransparency = 1 })
+			for _, toast in ipairs(toasts) do
+				fx.tween(toast, 0.5, { TextTransparency = 1 })
+			end
 			shopToastThread = nil
 		end)
 	end
@@ -747,7 +792,19 @@ function MenuController.init(ctx)
 		local function refresh()
 			local owned = cosmeticState.isOwned(cosmetic.id)
 			local equipped = cosmeticState.getEquippedId(cosmetic.target) == cosmetic.id
-			if equipped then
+			local needsChain = cosmetic.charm and not cosmeticState.charmSlotOpen()
+			if cosmetic.badge and not owned then
+				-- earned, not sold
+				priceLabel.Text = cosmetic.unlock or "Badge reward"
+				priceLabel.TextColor3 = INK_DIM
+				setButtonText(action, "LOCKED")
+				fx.setButtonColor(action, "cyan")
+			elseif needsChain and owned then
+				priceLabel.Text = equipped and "Equipped" or "Owned"
+				priceLabel.TextColor3 = INK_DIM
+				setButtonText(action, "NEEDS CHAIN")
+				fx.setButtonColor(action, "cyan")
+			elseif equipped then
 				priceLabel.Text = "Equipped"
 				priceLabel.TextColor3 = INK_GREEN
 				setButtonText(action, "EQUIPPED")
@@ -774,6 +831,9 @@ function MenuController.init(ctx)
 		action.Activated:Connect(function()
 			if cosmeticState.getEquippedId(cosmetic.target) == cosmetic.id then
 				return -- already wearing it
+			end
+			if cosmetic.badge and not cosmeticState.isOwned(cosmetic.id) then
+				return -- unlocked by a badge, not sold
 			end
 			sounds.play("click")
 			if cosmeticState.isOwned(cosmetic.id) then
@@ -839,6 +899,18 @@ function MenuController.init(ctx)
 	end
 	applyCategoryFilter()
 
+	inventory = InventoryScreen.new({
+		frame = inventoryFrame,
+		config = ctx.config,
+		player = ctx.player,
+		cosmetics = CosmeticsLib,
+		cosmeticState = cosmeticState,
+		buildCard = buildShopCard,
+		sectionTemplate = sectionTemplate,
+		targetLabel = targetLabel,
+		categories = categories,
+	})
+
 	local function refreshShop()
 		if stats and stats.curriculums ~= nil then
 			balanceLabel.Text = currencyName .. ": " .. stats.curriculums
@@ -846,10 +918,15 @@ function MenuController.init(ctx)
 		for _, card in ipairs(shopCards) do
 			card.refresh()
 		end
+		inventory:refresh()
 	end
 	refreshShop()
 
 	shopFrame:WaitForChild("BackButton").Activated:Connect(menuClick(function()
+		sounds.play("click")
+		goTo("mode")
+	end))
+	inventoryFrame:WaitForChild("BackButton").Activated:Connect(menuClick(function()
 		sounds.play("click")
 		goTo("mode")
 	end))
@@ -1271,6 +1348,12 @@ function MenuController.init(ctx)
 		ctx.remotes.StatsRequest:FireServer() -- fresh balance + owned set
 		refreshShop()
 		goTo("shop")
+	end)
+	bindModeButton("InventoryButton", function()
+		sounds.play("click")
+		ctx.remotes.StatsRequest:FireServer() -- fresh owned + equipped set
+		refreshShop()
+		goTo("inventory")
 	end)
 
 	winRetry.Activated:Connect(menuClick(function()
