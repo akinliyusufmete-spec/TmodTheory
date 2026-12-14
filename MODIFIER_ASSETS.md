@@ -71,8 +71,8 @@ Card ids, in panel order: `Frenzy`, `Toji`, `PresidentialTortoise`, `ColorInvers
 Make a Folder named `Modifiers` inside `BaldiAssets`, then one Folder per modifier below.
 
 ### `Modifiers.ColorInversion`
-Every **PostEffect** inside, such as ColorCorrectionEffect, is cloned into Lighting for the run and removed afterwards.
-- Starting point to try: a `ColorCorrectionEffect` with `Contrast = -2`, `Saturation = 0`. Roblox may not give a true inversion; tune it until it looks right to you.
+Optional. Every **PostEffect** inside, such as ColorCorrectionEffect, is cloned into Lighting for the run and removed afterwards.
+- With no ColorCorrectionEffect here, the code builds one with `Contrast = -2` (every pixel becomes `1 - colour`, a true photo negative of the 3D view; UI is untouched). Put your own ColorCorrectionEffect here only to change that look: it replaces the default.
 
 ### `Modifiers.CramSchool`
 - **Attributes on the folder itself.** The code applies whichever ones you set, and puts the originals back afterwards:
@@ -104,8 +104,15 @@ Every **PostEffect** inside, such as ColorCorrectionEffect, is cloned into Light
 |---|---|---|
 | `CatchSound` | Sound | plays when the turtle catches you |
 
+### `Modifiers.StillYou`
+| Name | Class | Notes |
+|---|---|---|
+| `MaskCube` | MeshPart | a 1x1x1 cube whose **vertex colours have alpha 0**. Import `tools/assets/MaskCube.glb` (made by `tools/make_mask_cube.py`) with the 3D Importer, keep vertex colours on, and name the MeshPart `MaskCube`. Or make it in Blender as in [ViewportFrame masking](https://devforum.roblox.com/t/viewportframe-masking/2964839): a cube, Vertex Paint, "Erase Alpha" over every face, export. |
+
+The clone is drawn in its own full-screen ViewportFrame (lit by `VIEW_*` in `ModifierConfig.StillYou`, untouched by Lighting effects). A copy of `MaskCube` is stretched over every wall between you and the clone, and since it's 0-alpha it cuts the clone away exactly where the wall is in front of it. **Check it once:** a MaskCube dropped in a ViewportFrame on its own should be invisible. If you see a white cube, the alpha didn't survive the import. Without `MaskCube` (or with `USE_VIEWPORT = false`) the clone just stands in workspace.
+
 ### Folders that need nothing
-`Frenzy`, `Toji`, `SeeMoon`, `StillYou`, `EvilTheory`, `Randomizer` and `SummerClasses` use no assets, so these folders can be skipped. `StillYou` and `EvilTheory` clone existing characters, and the others are code only.
+`Frenzy`, `Toji`, `SeeMoon`, `EvilTheory`, `Randomizer` and `SummerClasses` use no assets, so these folders can be skipped. `EvilTheory` clones existing characters, and the others are code only.
 
 ---
 
