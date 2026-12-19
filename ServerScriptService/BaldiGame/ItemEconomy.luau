@@ -14,6 +14,8 @@
 	      ZESTY -> StaminaRestore to the client (instant stamina reset); under
 	               the Frenzy modifier also a timed speed boost
 	      BSODA -> server-stepped projectile that knocks back + stuns NPCs
+	  - Slot 1 is held in the player's hand as a 3D model (HeldItems for the
+	    third-person copy, HeldItemClient for the first-person viewmodel).
 	  - Vending: ProximityPrompt opens the client popup; BuyItem validates
 	    nickel count and a free slot before granting.
 
@@ -60,6 +62,10 @@ function ItemEconomy.init(ctx)
 	local function syncInventory(player)
 		local state = getState(player)
 		ctx.remotes.InventoryChanged:FireClient(player, state.slots[1], state.slots[2])
+		-- slot 1 is the item in your hand (3D, third person)
+		if ctx.heldItems then
+			ctx.heldItems.update(player, state.slots[1])
+		end
 	end
 
 	local function syncNickels(player)

@@ -18,6 +18,13 @@ local ItemUseClient = {}
 
 function ItemUseClient.init(ctx)
 	local self = { slots = {} }
+	local usedCallbacks = {}
+
+	-- HeldItemClient listens here: onUsed(itemId) right after a use is sent
+	-- (it plays the item's use motion on the first-person viewmodel)
+	function self.onUsed(callback)
+		table.insert(usedCallbacks, callback)
+	end
 	local hud = ctx.controllers.HudController
 	local sounds = ctx.controllers.SoundController
 	local lastUse = 0
@@ -67,6 +74,9 @@ function ItemUseClient.init(ctx)
 		local direction = camera and camera.CFrame.LookVector or Vector3.new(0, 0, -1)
 		ctx.remotes.UseItem:FireServer(direction)
 		sounds.play("use")
+		for _, callback in ipairs(usedCallbacks) do
+			task.spawn(callback, self.slots[1])
+		end
 	end)
 
 	ctx.controllers.InputHandler.onSwap(function()
