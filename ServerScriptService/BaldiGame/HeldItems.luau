@@ -1,24 +1,23 @@
 --[[
 	HeldItems (ModuleScript, ServerScriptService.BaldiGame.HeldItems)
 
-	The THIRD-PERSON half of holding items: whatever is in a player's slot 1
-	is welded into their right hand as a 3D model (named "HeldItem" under the
-	character), so other players see what you're holding. ItemEconomy calls
-	update() every time a player's inventory changes.
+	Run items live in Roblox's own backpack: every item a player carries is a
+	Tool in their Backpack (the hotbar at the bottom of the screen). Press its
+	number or click its slot to hold it; while held, click / tap or press Q
+	(the SWAP bind) to use it. ItemEconomy decides what you may carry and what
+	using an item does; this module only makes and finds the Tools.
 
-	Only while the player is in a live round. The arm pose (arm out in front, like holding a tool) is played by the
-	owning client (HeldItemClient) with GameConfig.HELD_ITEMS.HOLD_ANIMATION;
-	animations the client plays on its own character replicate to everyone.
-
-	The first-person view (the item in front of the camera, with bob, sway and
-	use motions) is entirely client-side: HeldItemClient.
+	Holding: the Tool's Handle is the item's 3D model, so other players see it
+	in your hand with Roblox's arm-out tool pose. The first-person viewmodel
+	(item at the bottom right of the screen, bob, sway, use motions) is
+	client-side: HeldItemClient.
 
 	Models come from ReplicatedStorage.BaldiShared.HeldItemModels (your model
 	in BaldiAssets/HeldItems or BaldiAssets/Items, else a placeholder tinted
-	with the player's equipped skin).
+	with the player's equipped skin). The hotbar icon is the equipped skin's
+	image, else AssetConfig.IMAGES.ITEMS[id].
 ]]
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local shared = ReplicatedStorage:WaitForChild("BaldiShared")
@@ -26,8 +25,6 @@ local HeldItemModels = require(shared:WaitForChild("HeldItemModels"))
 local Cosmetics = require(shared:WaitForChild("Cosmetics"))
 
 local HeldItems = {}
-
-local MODEL_NAME = "HeldItem"
 
 local function cfgFrame(list)
 	if type(list) ~= "table" then
@@ -41,8 +38,6 @@ function HeldItems.init(ctx)
 	local self = {}
 	local config = ctx.config
 	local heldCfg = config.HELD_ITEMS or {}
-	local current = {} -- [player] = itemId or nil
-	local version = {} -- [player] = n, so a stale async build never wins
 
 	-- the player's equipped skin for an item (color + image)
 	local function lookFor(player, itemId)
@@ -60,115 +55,92 @@ function HeldItems.init(ctx)
 		}
 	end
 
-	local function clear(character)
-		if not character then
-			return
+	local function iconFor(itemId, look)
+		if look.image then
+			return look.image
 		end
-		local old = character:FindFirstChild(MODEL_NAME)
-		while old do
-			old:Destroy()
-			old = character:FindFirstChild(MODEL_NAME)
-		end
+		local images = ctx.assets and ctx.assets.IMAGES
+		return images and images.ITEMS and images.ITEMS[itemId] or ""
 	end
 
-	local function rightHand(character)
-		return character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")
-	end
-
-	local function attach(player, itemId, look)
-		local character = player.Character
-		if not character then
-			return
-		end
-		clear(character)
-		if not itemId then
-			return
-		end
-		local humanoid = character:FindFirstChildOfClass("Humanoid")
-		local hand = rightHand(character)
-		if not hand or not humanoid or humanoid.Health <= 0 then
-			return
-		end
-
+	-- A ready-to-use Tool for itemId (not parented).
+	function self.makeTool(player, itemId)
+		local def = config.ITEMS[itemId] or {}
+		local look = lookFor(player, itemId)
 		local model = HeldItemModels.build(itemId, look)
-		model.Name = MODEL_NAME
+
+		local tool = Instance.new("Tool")
+		tool.Name = def.displayName or itemId
+		tool.ToolTip = def.description or ""
+		tool.TextureId = iconFor(itemId, look)
+		tool.CanBeDropped = false
+		tool.RequiresHandle = true
+		tool.ManualActivationOnly = false
+		tool:SetAttribute("ItemId", itemId)
 		local itemCfg = heldCfg.ITEMS and heldCfg.ITEMS[itemId] or {}
-		local gripAttachment = hand:FindFirstChild("RightGripAttachment")
-		local gripBase = gripAttachment and gripAttachment.CFrame or CFrame.new(0, -hand.Size.Y / 2, 0) * CFrame.Angles(math.rad(-90), 0, 0)
-		local c0 = gripBase * cfgFrame(itemCfg.grip)
+		-- Tool.Grip is the handle's frame in the hand, inverted
+		tool.Grip = cfgFrame(itemCfg.grip):Inverse()
 
-		model:PivotTo(hand.CFrame * c0)
-		HeldItemModels.unanchor(model)
-		local weld = Instance.new("Weld")
-		weld.Name = "HeldItemGrip"
-		weld.Part0 = hand
-		weld.Part1 = model.PrimaryPart
-		weld.C0 = c0
-		weld.C1 = CFrame.new()
-		weld.Parent = model.PrimaryPart
-		model.Parent = character
-	end
-
-	local displayed = {} -- [player] = itemId currently in their hand (or being built)
-
-	-- only in a live round you're playing in: items left in your slots after
-	-- the round (back in the lobby/menu) stay out of your hand
-	local function inRound(player)
-		local manager = ctx.manager
-		return manager ~= nil and manager.isRoundActive() and manager.isParticipant(player)
-	end
-
-	local function refresh(player, force)
-		local itemId = current[player]
-		if heldCfg.ENABLED == false or not inRound(player) then
-			itemId = nil
+		for _, child in ipairs(model:GetChildren()) do
+			child.Parent = tool
 		end
-		local character = player.Character
-		local present = character and character:FindFirstChild(MODEL_NAME)
-		if not force and displayed[player] == itemId and (itemId == nil or present) then
-			return
+		model:Destroy()
+		HeldItemModels.unanchor(tool)
+		return tool
+	end
+
+	-- Put a new itemId Tool in the player's backpack.
+	function self.give(player, itemId)
+		local backpack = player:FindFirstChildOfClass("Backpack")
+		if not backpack then
+			return nil
 		end
-		displayed[player] = itemId
-		version[player] = (version[player] or 0) + 1
-		local myVersion = version[player]
-		if not itemId then
-			clear(character)
-			return
+		local tool = self.makeTool(player, itemId)
+		tool.Parent = backpack
+		return tool
+	end
+
+	-- Every item Tool the player carries: held (in the character) first, then
+	-- the backpack.
+	function self.tools(player)
+		local list = {}
+		local containers = {}
+		if player.Character then
+			table.insert(containers, player.Character)
 		end
-		task.spawn(function()
-			local look = lookFor(player, itemId) -- may wait for the profile to load
-			if version[player] ~= myVersion or not player.Parent then
-				return
-			end
-			attach(player, itemId, look)
-		end)
-	end
-
-	-- Slot 1 changed: show itemId (nil = empty hands) in the player's hand.
-	function self.update(player, itemId)
-		current[player] = itemId
-		refresh(player, true)
-	end
-
-	function self.forget(player)
-		current[player] = nil
-		displayed[player] = nil
-		version[player] = nil
-	end
-
-	-- round start/end and respawns: keep every hand in step
-	task.spawn(function()
-		while true do
-			task.wait(0.25)
-			for player in pairs(current) do
-				if player.Parent then
-					refresh(player, false)
+		local backpack = player:FindFirstChildOfClass("Backpack")
+		if backpack then
+			table.insert(containers, backpack)
+		end
+		for _, container in ipairs(containers) do
+			for _, child in ipairs(container:GetChildren()) do
+				if child:IsA("Tool") and child:GetAttribute("ItemId") then
+					table.insert(list, child)
 				end
 			end
 		end
-	end)
+		return list
+	end
 
-	Players.PlayerRemoving:Connect(self.forget)
+	-- the item Tool in the player's hand, or nil
+	function self.equipped(player)
+		local character = player.Character
+		if not character then
+			return nil
+		end
+		for _, child in ipairs(character:GetChildren()) do
+			if child:IsA("Tool") and child:GetAttribute("ItemId") then
+				return child
+			end
+		end
+		return nil
+	end
+
+	function self.clear(player)
+		for _, tool in ipairs(self.tools(player)) do
+			tool:Destroy()
+		end
+	end
 
 	ctx.heldItems = self
 	return self

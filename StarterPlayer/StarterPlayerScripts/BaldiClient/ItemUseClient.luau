@@ -1,69 +1,97 @@
 --[[
 	ItemUseClient (ModuleScript, StarterPlayerScripts.BaldiClient.ItemUseClient)
 
-	Item slot input + HUD mirroring:
-	  - InventoryChanged keeps the two HUD slots in sync with the server.
-	  - E (or mobile USE) fires UseItem with the camera look direction
-	    (the server only needs it for the BSODA projectile).
-	  - Q (or mobile SWAP) asks the server to swap slot 1 and slot 2.
+	Run items are Tools in Roblox's backpack (server: HeldItems/ItemEconomy).
+	  - Hold one from the hotbar (number keys, click/tap its slot, gamepad
+	    bumpers), Roblox's own backpack UI.
+	  - While holding an item: click / tap (the Tool's Activated) or press Q
+	    (the SWAP bind, or mobile SWAP / gamepad Y) fires UseItem with the held
+	    Tool and the camera look direction (only BSODA needs the direction).
+	  - InventoryChanged lists every carried item id; `slots` mirrors it and
+	    has(itemId) answers "am I carrying one?" (the scissors buttons).
 
-	Notebooks and vending machines also listen for E via ProximityPrompt,
-	so while any prompt is on screen the E press belongs to the prompt and
-	item use is suppressed (step away a few studs to drink your BSODA).
+	The old two-square HUD bar is hidden: the hotbar replaces it.
+
+	Q is also a minigame key (chain tug, gum, sequence lock, notebook): while
+	one is open the press belongs to it, not the item.
 ]]
 
-local ProximityPromptService = game:GetService("ProximityPromptService")
+local Players = game:GetService("Players")
+local StarterGui = game:GetService("StarterGui")
 
 local ItemUseClient = {}
 
 function ItemUseClient.init(ctx)
 	local self = { slots = {} }
+	local hud = ctx.controllers.HudController
+	local sounds = ctx.controllers.SoundController
+	local player = Players.LocalPlayer
+	local lastUse = 0
 	local usedCallbacks = {}
+
+	-- the backpack hotbar IS the inventory now
+	task.spawn(function()
+		for _ = 1, 10 do
+			local ok = pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.Backpack, true)
+			if ok then
+				break
+			end
+			task.wait(1)
+		end
+	end)
+	if hud.hideItemSlots then
+		hud.hideItemSlots()
+	end
 
 	-- HeldItemClient listens here: onUsed(itemId) right after a use is sent
 	-- (it plays the item's use motion on the first-person viewmodel)
 	function self.onUsed(callback)
 		table.insert(usedCallbacks, callback)
 	end
-	local hud = ctx.controllers.HudController
-	local sounds = ctx.controllers.SoundController
-	local lastUse = 0
 
-	local visiblePrompts = 0
-	ProximityPromptService.PromptShown:Connect(function()
-		visiblePrompts = visiblePrompts + 1
-	end)
-	ProximityPromptService.PromptHidden:Connect(function()
-		visiblePrompts = math.max(0, visiblePrompts - 1)
+	function self.has(itemId)
+		for _, id in ipairs(self.slots) do
+			if id == itemId then
+				return true
+			end
+		end
+		return false
+	end
+
+	-- the item Tool in your hand, or nil
+	function self.heldTool()
+		local character = player.Character
+		if not character then
+			return nil
+		end
+		for _, child in ipairs(character:GetChildren()) do
+			if child:IsA("Tool") and child:GetAttribute("ItemId") then
+				return child
+			end
+		end
+		return nil
+	end
+
+	ctx.remotes.InventoryChanged.OnClientEvent:Connect(function(...)
+		self.slots = { ... }
 	end)
 
-	ctx.remotes.InventoryChanged.OnClientEvent:Connect(function(itemId1, itemId2)
-		self.slots[1] = itemId1
-		self.slots[2] = itemId2
-		hud.setSlots(itemId1, itemId2)
-	end)
+	local function minigameOpen()
+		for _, name in ipairs({ "SilverMinigame", "ChainMinigame", "NotebookMinigame", "SequenceMinigame", "BeansGumClient" }) do
+			local controller = ctx.controllers[name]
+			if controller and controller.active then
+				return true
+			end
+		end
+		return false
+	end
 
-	ctx.controllers.InputHandler.onUse(function()
-		if visiblePrompts > 0 then
-			return -- this E press is for a notebook / vending prompt
+	local function useHeld()
+		if minigameOpen() then
+			return
 		end
-		local minigame = ctx.controllers.SilverMinigame
-		if minigame and minigame.active then
-			return -- this E press is a timing hit in Silver's grab minigame
-		end
-		local chain = ctx.controllers.ChainMinigame
-		if chain and chain.active then
-			return -- this E press is a tug in Chain's break-free minigame
-		end
-		local lockFace = ctx.controllers.NotebookMinigame
-		if lockFace and lockFace.active then
-			return -- this press belongs to the notebook timing bar
-		end
-		local sequence = ctx.controllers.SequenceMinigame
-		if sequence and sequence.active then
-			return -- this press is a symbol in the sequence lock
-		end
-		if not self.slots[1] then
+		local tool = self.heldTool()
+		if not tool then
 			return
 		end
 		if os.clock() - lastUse < 0.3 then
@@ -72,36 +100,32 @@ function ItemUseClient.init(ctx)
 		lastUse = os.clock()
 		local camera = workspace.CurrentCamera
 		local direction = camera and camera.CFrame.LookVector or Vector3.new(0, 0, -1)
-		ctx.remotes.UseItem:FireServer(direction)
+		ctx.remotes.UseItem:FireServer(direction, tool)
 		sounds.play("use")
+		local itemId = tool:GetAttribute("ItemId")
 		for _, callback in ipairs(usedCallbacks) do
-			task.spawn(callback, self.slots[1])
+			task.spawn(callback, itemId)
 		end
-	end)
+	end
+	self.useHeld = useHeld
 
-	ctx.controllers.InputHandler.onSwap(function()
-		local lockFace = ctx.controllers.NotebookMinigame
-		if lockFace and lockFace.active then
-			return -- minigame open: swap is not for the inventory
-		end
-		local chain = ctx.controllers.ChainMinigame
-		if chain and chain.active then
-			return -- shackled: SWAP snips the chain, not the inventory
-		end
-		local gum = ctx.controllers.BeansGumClient
-		if gum and gum.active then
-			return -- gummed: SWAP cuts the gum, not the inventory
-		end
-		local sequence = ctx.controllers.SequenceMinigame
-		if sequence and sequence.active then
-			return -- this press is a symbol in the sequence lock
-		end
-		if not self.slots[1] and not self.slots[2] then
-			return
-		end
-		ctx.remotes.SwapSlots:FireServer()
-		sounds.play("click")
-	end)
+	-- click / tap while holding
+	local wired = setmetatable({}, { __mode = "k" }) -- each Tool wired once, however often it's re-held
+	local function watchCharacter(character)
+		character.ChildAdded:Connect(function(child)
+			if child:IsA("Tool") and child:GetAttribute("ItemId") and not wired[child] then
+				wired[child] = true
+				child.Activated:Connect(useHeld)
+			end
+		end)
+	end
+	if player.Character then
+		watchCharacter(player.Character)
+	end
+	player.CharacterAdded:Connect(watchCharacter)
+
+	-- Q (SWAP) while holding
+	ctx.controllers.InputHandler.onSwap(useHeld)
 
 	return self
 end

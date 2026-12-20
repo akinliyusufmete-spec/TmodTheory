@@ -1,7 +1,7 @@
 --[[
 	HeldItemClient (ModuleScript, StarterPlayerScripts.BaldiClient.HeldItemClient)
 
-	The FIRST-PERSON half of holding items, FPS style: the item in slot 1 is a
+	The FIRST-PERSON half of holding items, FPS style: the item you hold from the hotbar is a
 	3D viewmodel at the bottom right of the screen.
 	  - raises in when you pick up / swap to an item, lowers out when it leaves
 	  - bobs while you walk (more while sprinting), sways when you turn
@@ -10,9 +10,8 @@
 	      eat    Zesty: lifted to your mouth
 	      drop   Alarm: lowered to the floor
 	      snip   Scissors: a quick snip
-	  - plays the arm-out hold animation on your character, so other players
-	    see you holding it (the model in your hand is welded on by the server,
-	    HeldItems; this client hides that copy while you're in first person)
+	  - the held Tool's own model (what other players see in your hand) is
+	    hidden locally while you're in first person
 
 	Only shown in first person (camera within FIRST_PERSON_DISTANCE of the
 	head). Everything here is cosmetic; the server still decides what you hold
@@ -84,7 +83,6 @@ function HeldItemClient.init(ctx)
 	local bobTime, bobAmount = 0, 0
 	local sway = Vector2.zero
 	local lastCamera = nil
-	local holdTrack, holdHumanoid = nil, nil
 	local hiddenModel, hiddenParts = nil, {}
 
 	local function itemCfg(itemId)
@@ -153,46 +151,11 @@ function HeldItemClient.init(ctx)
 		return cframe - cframe.Position + cframe.Position * SCALE
 	end
 
-	-- ---------- third person: arm pose + hiding your own hand copy ----------
+	-- ---------- third person: hiding your own hand copy ----------
 
-	local function stopHold()
-		if holdTrack then
-			holdTrack:Stop(0.2)
-			holdTrack = nil
-		end
-		holdHumanoid = nil
-	end
-
-	local function updateHold(humanoid, holding)
-		if not holding or not humanoid then
-			stopHold()
-			return
-		end
-		if holdTrack and holdHumanoid == humanoid then
-			return
-		end
-		stopHold()
-		holdHumanoid = humanoid -- set even on failure, so we don't retry every frame
-		local animator = humanoid:FindFirstChildOfClass("Animator")
-		local id = humanoid.RigType == Enum.HumanoidRigType.R15 and cfg.HOLD_ANIMATION_R15 or cfg.HOLD_ANIMATION_R6
-		if not animator or not id or id == "" then
-			return
-		end
-		local animation = Instance.new("Animation")
-		animation.AnimationId = id
-		local ok, track = pcall(animator.LoadAnimation, animator, animation)
-		if ok and track then
-			track.Looped = true
-			track.Priority = Enum.AnimationPriority.Action
-			track:Play(0.2)
-			holdTrack = track
-		end
-	end
-
-	-- the server's copy in your hand would float in front of the camera in
-	-- first person: hide it locally
-	local function hideOwnCopy(character, hide)
-		local model = character and character:FindFirstChild("HeldItem")
+	-- the held Tool in your hand would float in front of the camera in first
+	-- person (Roblox keeps tools visible there): hide it locally
+	local function hideOwnCopy(model, hide)
 		if model ~= hiddenModel then
 			hiddenModel = model
 			hiddenParts = {}
@@ -239,16 +202,15 @@ function HeldItemClient.init(ctx)
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local alive = humanoid ~= nil and humanoid.Health > 0
-		-- what you hold = the model the server put in your hand (slot 1, only
-		-- during a live round); the viewmodel is built locally from it
-		local handModel = character and character:FindFirstChild("HeldItem")
-		local wanted = handModel and handModel:GetAttribute("ItemId")
+		-- what you hold = the item Tool in your hand (picked from the hotbar);
+		-- the viewmodel is built locally from it
+		local heldTool = itemUse and itemUse.heldTool() or nil
+		local wanted = heldTool and heldTool:GetAttribute("ItemId")
 		local desired = alive and wanted or nil
 		local desiredSkin = desired and skinOf(desired) or nil
 		local firstPerson = alive and isFirstPerson(camera, character)
 
-		updateHold(humanoid, desired ~= nil)
-		hideOwnCopy(character, firstPerson)
+		hideOwnCopy(heldTool, firstPerson)
 
 		-- a use motion plays out before the next item comes up
 		local now = os.clock()

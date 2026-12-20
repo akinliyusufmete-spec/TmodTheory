@@ -137,6 +137,7 @@ GameConfig.ITEMS = {
 		shortLabel = "BSODA",
 		description = "Fires a fizzy blast that knocks a character back 20 studs and stuns it for 3 seconds.",
 		cost = 1,
+		maxCarry = 1, -- at most one in the backpack
 		color = { 40, 120, 255 }, -- RGB, built into Color3 where used
 	},
 	ZESTY = {
@@ -145,6 +146,7 @@ GameConfig.ITEMS = {
 		shortLabel = "ZESTY",
 		description = "Instantly restores your stamina to 100 and clears exhaustion.",
 		cost = 1,
+		maxCarry = 1,
 		color = { 250, 200, 40 },
 	},
 	SCISSORS = {
@@ -174,10 +176,11 @@ GameConfig.ITEM_SPAWNER = {
 }
 
 -- ========== Held items (3D) ==========
--- The item in slot 1 is held in your hands as a 3D model, like an FPS gun or
--- knife: in first person it sits at the bottom right of the screen (bobs while
--- you walk, sways when you turn, and plays a motion when you use it); other
--- players see it in your right hand.
+-- Items live in Roblox's backpack (the hotbar): press a number or click a
+-- slot to hold that item, then click / tap or press Q to use it. A held item
+-- is a 3D model like an FPS gun or knife: in first person it sits at the
+-- bottom right of the screen (bobs while you walk, sways when you turn, and
+-- plays a motion when you use it); other players see it in your right hand.
 --
 -- Models: put your own in ReplicatedStorage/BaldiAssets/HeldItems/<ID> (or the
 -- world pickup model in BaldiAssets/Items/<ID> is used). Add an Attachment
@@ -201,10 +204,6 @@ GameConfig.HELD_ITEMS = {
 	EQUIP_TIME = 0.2, -- seconds to raise / lower when the item changes
 	BOB = 1, -- walk bob strength (0 = off)
 	SWAY = 1, -- turn sway strength (0 = off)
-	-- arm-out pose for other players (third person), looped while holding.
-	-- Roblox's own "toolnone" animations; swap in your own uploads if you like.
-	HOLD_ANIMATION_R15 = "rbxassetid://507768375",
-	HOLD_ANIMATION_R6 = "rbxassetid://182393478",
 	ITEMS = {
 		BSODA = { size = 1.15, view = { 1.0, -0.95, -2.2, 0, -20, 0 }, grip = { 0, 0, 0, 0, 0, 0 }, use = "spray" },
 		ZESTY = { size = 1.1, view = { 0.95, -0.9, -2.1, 10, -18, -8 }, grip = { 0, 0, 0, 0, 0, 0 }, use = "eat" },
@@ -316,7 +315,8 @@ GameConfig.COSMETICS = {
 	{ id = "notebook_galaxy",  target = "NOTEBOOK", displayName = "Pixelated",  description = "time to put sharpness on this bad boy",      price = 300, color = { 235, 235, 235 }, image = "rbxassetid://7566388691",       sound = "" },
 }
 
-GameConfig.INVENTORY_SLOTS = 2
+GameConfig.INVENTORY_SLOTS = 2 -- (old 2-slot bar; items now live in the backpack, see MAX_ITEMS)
+GameConfig.MAX_ITEMS = 6 -- most items a player's backpack (hotbar) holds; ITEMS[id].maxCarry caps one kind
 GameConfig.PICKUP_RADIUS = 3.5 -- walking this close to a NICKEL grabs it (items use the prompt below)
 
 -- World item pickups: a ProximityPrompt on each item. Press the key / gamepad
