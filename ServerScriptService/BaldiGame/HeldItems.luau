@@ -1,0 +1,149 @@
+--[[
+	HeldItems (ModuleScript, ServerScriptService.BaldiGame.HeldItems)
+
+	Run items live in Roblox's own backpack: every item a player carries is a
+	Tool in their Backpack (the hotbar at the bottom of the screen). Press its
+	number or click its slot to hold it; while held, click / tap or press Q
+	(the SWAP bind) to use it. ItemEconomy decides what you may carry and what
+	using an item does; this module only makes and finds the Tools.
+
+	Holding: the Tool's Handle is the item's 3D model, so other players see it
+	in your hand with Roblox's arm-out tool pose. The first-person viewmodel
+	(item at the bottom right of the screen, bob, sway, use motions) is
+	client-side: HeldItemClient.
+
+	Models come from ReplicatedStorage.BaldiShared.HeldItemModels (your model
+	in BaldiAssets/HeldItems or BaldiAssets/Items, else a placeholder tinted
+	with the player's equipped skin). The hotbar icon is the equipped skin's
+	image, else AssetConfig.IMAGES.ITEMS[id].
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local shared = ReplicatedStorage:WaitForChild("BaldiShared")
+local HeldItemModels = require(shared:WaitForChild("HeldItemModels"))
+local Cosmetics = require(shared:WaitForChild("Cosmetics"))
+
+local HeldItems = {}
+
+local function cfgFrame(list)
+	if type(list) ~= "table" then
+		return CFrame.new()
+	end
+	return CFrame.new(list[1] or 0, list[2] or 0, list[3] or 0)
+		* CFrame.Angles(math.rad(list[4] or 0), math.rad(list[5] or 0), math.rad(list[6] or 0))
+end
+
+function HeldItems.init(ctx)
+	local self = {}
+	local config = ctx.config
+	local heldCfg = config.HELD_ITEMS or {}
+
+	-- the player's equipped skin for an item (color + image)
+	local function lookFor(player, itemId)
+		local profiles = ctx.profiles
+		if not profiles then
+			return {}
+		end
+		local ok, profile = pcall(profiles.get, player)
+		if not ok or type(profile) ~= "table" then
+			return {}
+		end
+		return {
+			color = Cosmetics.colorFor(itemId, profile.equippedCosmetics, profile.ownedCosmetics),
+			image = Cosmetics.imageFor(itemId, profile.equippedCosmetics, profile.ownedCosmetics),
+		}
+	end
+
+	local function iconFor(itemId, look)
+		if look.image then
+			return look.image
+		end
+		local images = ctx.assets and ctx.assets.IMAGES
+		return images and images.ITEMS and images.ITEMS[itemId] or ""
+	end
+
+	-- A ready-to-use Tool for itemId (not parented).
+	function self.makeTool(player, itemId)
+		local def = config.ITEMS[itemId] or {}
+		local look = lookFor(player, itemId)
+		local model = HeldItemModels.build(itemId, look)
+
+		local tool = Instance.new("Tool")
+		tool.Name = def.displayName or itemId
+		tool.ToolTip = def.description or ""
+		tool.TextureId = iconFor(itemId, look)
+		tool.CanBeDropped = false
+		tool.RequiresHandle = true
+		tool.ManualActivationOnly = false
+		tool:SetAttribute("ItemId", itemId)
+		local itemCfg = heldCfg.ITEMS and heldCfg.ITEMS[itemId] or {}
+		-- Tool.Grip is the handle's frame in the hand, inverted
+		tool.Grip = cfgFrame(itemCfg.grip):Inverse()
+
+		for _, child in ipairs(model:GetChildren()) do
+			child.Parent = tool
+		end
+		model:Destroy()
+		HeldItemModels.unanchor(tool)
+		return tool
+	end
+
+	-- Put a new itemId Tool in the player's backpack.
+	function self.give(player, itemId)
+		local backpack = player:FindFirstChildOfClass("Backpack")
+		if not backpack then
+			return nil
+		end
+		local tool = self.makeTool(player, itemId)
+		tool.Parent = backpack
+		return tool
+	end
+
+	-- Every item Tool the player carries: held (in the character) first, then
+	-- the backpack.
+	function self.tools(player)
+		local list = {}
+		local containers = {}
+		if player.Character then
+			table.insert(containers, player.Character)
+		end
+		local backpack = player:FindFirstChildOfClass("Backpack")
+		if backpack then
+			table.insert(containers, backpack)
+		end
+		for _, container in ipairs(containers) do
+			for _, child in ipairs(container:GetChildren()) do
+				if child:IsA("Tool") and child:GetAttribute("ItemId") then
+					table.insert(list, child)
+				end
+			end
+		end
+		return list
+	end
+
+	-- the item Tool in the player's hand, or nil
+	function self.equipped(player)
+		local character = player.Character
+		if not character then
+			return nil
+		end
+		for _, child in ipairs(character:GetChildren()) do
+			if child:IsA("Tool") and child:GetAttribute("ItemId") then
+				return child
+			end
+		end
+		return nil
+	end
+
+	function self.clear(player)
+		for _, tool in ipairs(self.tools(player)) do
+			tool:Destroy()
+		end
+	end
+
+	ctx.heldItems = self
+	return self
+end
+
+return HeldItems

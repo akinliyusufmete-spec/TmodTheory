@@ -2,20 +2,24 @@
 	ItemEconomy (ModuleScript, ServerScriptService.BaldiGame.ItemEconomy)
 
 	Server-authoritative inventory + currency:
-	  - Two item slots per player; slot 1 is the active slot.
+	  - Items are Tools in Roblox's backpack (HeldItems makes them). Hold one
+	    from the hotbar, then click / tap or press Q to use it. MAX_ITEMS caps
+	    the backpack, ITEMS[id].maxCarry caps one kind (one BSODA, one Zesty).
 	  - Nickels: currency, picked up by walking over them (or a prompt when
 	    PICKUP_PROMPT.NICKELS_WALKOVER = false), dropped by ChatRevive where a
 	    player was caught, spent at vending machines.
 	  - World pickups: a ProximityPrompt on each item (key / gamepad button /
 	    tap or click the prompt, or click the item via a ClickDetector —
-	    GameConfig.PICKUP_PROMPT). Collects if a slot is free, otherwise the
+	    GameConfig.PICKUP_PROMPT). Collects if the backpack has room, otherwise the
 	    client gets a PickupFailed ("Inventory full").
-	  - UseItem: validates slot 1 and applies the effect —
+	  - UseItem: validates the held Tool and applies the effect —
 	      ZESTY -> StaminaRestore to the client (instant stamina reset); under
 	               the Frenzy modifier also a timed speed boost
 	      BSODA -> server-stepped projectile that knocks back + stuns NPCs
+	  - The held item is a 3D model in the hand (the Tool's Handle) and a
+	    first-person viewmodel (HeldItemClient).
 	  - Vending: ProximityPrompt opens the client popup; BuyItem validates
-	    nickel count and a free slot before granting.
+	    nickel count and backpack room before granting.
 
 	Your models (all optional, placeholders otherwise):
 	  ReplicatedStorage/BaldiAssets/Items/Nickel
@@ -36,8 +40,9 @@ local ItemEconomy = {}
 function ItemEconomy.init(ctx)
 	local self = {}
 	local config = ctx.config
-	local states = {} -- [player] = { nickels = n, slots = {id?, id?} }
+	local states = {} -- [player] = { nickels = n }; items are Tools (HeldItems)
 	local fullFlashCooldown = {} -- [player] = next allowed "Inventory full" flash
+	local lastUse = {} -- [player] = os.clock() of their last item use
 
 	-- every purchasable/spawnable item id, for the ItemSpawner pads
 	local itemIds = {}
@@ -51,15 +56,25 @@ function ItemEconomy.init(ctx)
 	local function getState(player)
 		local state = states[player]
 		if not state then
-			state = { nickels = 0, slots = {} }
+			state = { nickels = 0 }
 			states[player] = state
 		end
 		return state
 	end
 
+	local heldItems = ctx.heldItems -- HeldItems: items are backpack Tools
+
+	-- the item ids a player carries (held one first)
+	local function carriedIds(player)
+		local ids = {}
+		for _, tool in ipairs(heldItems.tools(player)) do
+			table.insert(ids, tool:GetAttribute("ItemId"))
+		end
+		return ids
+	end
+
 	local function syncInventory(player)
-		local state = getState(player)
-		ctx.remotes.InventoryChanged:FireClient(player, state.slots[1], state.slots[2])
+		ctx.remotes.InventoryChanged:FireClient(player, table.unpack(carriedIds(player)))
 	end
 
 	local function syncNickels(player)
@@ -76,40 +91,60 @@ function ItemEconomy.init(ctx)
 		return getState(player).nickels
 	end
 
-	local function freeSlot(state)
-		if state.slots[1] == nil then
-			return 1
+	local function countOf(player, itemId)
+		local n = 0
+		for _, id in ipairs(carriedIds(player)) do
+			if id == itemId then
+				n = n + 1
+			end
 		end
-		if state.slots[2] == nil then
-			return 2
-		end
-		return nil
+		return n
 	end
 
-	local function giveItem(player, itemId)
-		local state = getState(player)
-		local slot = freeSlot(state)
-		if not slot then
-			return false
+	-- Can the player take one more itemId? Returns ok, reason.
+	-- GameConfig.MAX_ITEMS caps the whole backpack; ITEMS[id].maxCarry caps
+	-- one kind (one BSODA, one Zesty Bar).
+	local function canCarry(player, itemId)
+		local def = config.ITEMS[itemId]
+		if not def then
+			return false, "Unknown item"
 		end
-		state.slots[slot] = itemId
-		syncInventory(player)
+		if #carriedIds(player) >= (config.MAX_ITEMS or 6) then
+			return false, "Inventory full"
+		end
+		if def.maxCarry and countOf(player, itemId) >= def.maxCarry then
+			return false, "You can only carry " .. def.maxCarry .. " " .. (def.displayName or itemId)
+		end
 		return true
 	end
 
-	-- Take a specific item from either slot (slot 1 first). Used by systems
-	-- that consume items outside the normal slot-1 "use" flow, like Silver's
-	-- scissors escape. Returns true if the item was found and removed.
+	local function giveItem(player, itemId)
+		local ok, reason = canCarry(player, itemId)
+		if not ok then
+			return false, reason
+		end
+		if not heldItems.give(player, itemId) then
+			return false, "Inventory full"
+		end
+		syncInventory(player)
+		return true
+	end
+	self.giveItem = giveItem
+
+	-- Take a specific item out of the backpack (one not in hand first). Used
+	-- by systems that consume items outside the normal "use" flow, like
+	-- Silver's scissors escape. Returns true if the item was found and removed.
 	function self.consumeItem(player, itemId)
-		local state = getState(player)
-		if state.slots[1] == itemId then
-			state.slots[1] = state.slots[2]
-			state.slots[2] = nil
-		elseif state.slots[2] == itemId then
-			state.slots[2] = nil
-		else
+		local found = nil
+		for _, tool in ipairs(heldItems.tools(player)) do
+			if tool:GetAttribute("ItemId") == itemId then
+				found = tool -- the list is held-first, so the last match prefers the backpack
+			end
+		end
+		if not found then
 			return false
 		end
+		found:Destroy()
 		syncInventory(player)
 		return true
 	end
@@ -122,6 +157,7 @@ function ItemEconomy.init(ctx)
 	function self.forget(player)
 		states[player] = nil
 		fullFlashCooldown[player] = nil
+		lastUse[player] = nil
 	end
 
 	-- Wipe a player's inventory + nickels for a fresh run. Called when a player
@@ -129,7 +165,8 @@ function ItemEconomy.init(ctx)
 	-- a death + retry). The persistent currency (Curriculums) lives in profiles,
 	-- not here, so it's untouched.
 	function self.resetPlayer(player)
-		states[player] = { nickels = 0, slots = {} }
+		states[player] = { nickels = 0 }
+		heldItems.clear(player)
 		syncInventory(player)
 		syncNickels(player)
 	end
@@ -169,12 +206,17 @@ function ItemEconomy.init(ctx)
 		if not itemId then
 			return
 		end
-		if giveItem(player, itemId) then
-			pickup:SetAttribute("Collected", true)
+		-- claim it first: giving can wait on the profile (skin look)
+		pickup:SetAttribute("Collected", true)
+		local ok, reason = giveItem(player, itemId)
+		if ok then
 			pickup:Destroy()
-		elseif (fullFlashCooldown[player] or 0) <= os.clock() then
-			fullFlashCooldown[player] = os.clock() + 1.5
-			ctx.remotes.PickupFailed:FireClient(player, "Inventory full")
+		else
+			pickup:SetAttribute("Collected", nil)
+			if (fullFlashCooldown[player] or 0) <= os.clock() then
+				fullFlashCooldown[player] = os.clock() + 1.5
+				ctx.remotes.PickupFailed:FireClient(player, reason or "Inventory full")
+			end
 		end
 	end
 
@@ -561,21 +603,31 @@ function ItemEconomy.init(ctx)
 
 	-- ===================== remote handlers =====================
 
-	ctx.remotes.UseItem.OnServerEvent:Connect(function(player, direction)
+	-- The client sends the Tool it is holding (click / tap / Q) plus its
+	-- camera look direction (only BSODA needs it). Only the Tool in the
+	-- player's hand counts.
+	ctx.remotes.UseItem.OnServerEvent:Connect(function(player, direction, tool)
 		if not ctx.manager or not ctx.manager.isRoundActive() or not ctx.manager.isParticipant(player) then
 			return
 		end
-		local state = getState(player)
-		local itemId = state.slots[1]
-		if not itemId then
+		if (lastUse[player] or 0) + 0.25 > os.clock() then
 			return
+		end
+		local held = heldItems.equipped(player)
+		if not held or (tool ~= nil and tool ~= held) then
+			return
+		end
+		local itemId = held:GetAttribute("ItemId")
+		lastUse[player] = os.clock()
+
+		local function consume()
+			held:Destroy()
+			syncInventory(player)
 		end
 
 		if itemId == "ZESTY" then
 			-- consume, then let the client reset its stamina state
-			state.slots[1] = state.slots[2]
-			state.slots[2] = nil
-			syncInventory(player)
+			consume()
 			ctx.remotes.StaminaRestore:FireClient(player)
 			-- Frenzy: a Zesty Bar is also a short burst of extra speed
 			if ctx.modifiers and ctx.modifiers.has("Frenzy") then
@@ -589,9 +641,7 @@ function ItemEconomy.init(ctx)
 			if not hrp then
 				return
 			end
-			state.slots[1] = state.slots[2]
-			state.slots[2] = nil
-			syncInventory(player)
+			consume()
 			placeAlarm(hrp.Position + Vector3.new(0, -1.5, 0))
 		elseif itemId == "SCISSORS" then
 			-- only useful mid-grab (the minigame fires SilverEscape); don't
@@ -606,17 +656,25 @@ function ItemEconomy.init(ctx)
 			if flat.Magnitude < 0.01 then
 				return
 			end
-			state.slots[1] = state.slots[2]
-			state.slots[2] = nil
-			syncInventory(player)
+			consume()
 			fireBsoda(player, flat.Unit)
 		end
 	end)
 
-	ctx.remotes.SwapSlots.OnServerEvent:Connect(function(player)
-		local state = getState(player)
-		state.slots[1], state.slots[2] = state.slots[2], state.slots[1]
-		syncInventory(player)
+	-- Items leave your backpack when you're not in a live round (back in the
+	-- lobby/menu), and the HUD hears about backpack changes from respawns.
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			local manager = ctx.manager
+			for _, player in ipairs(Players:GetPlayers()) do
+				local inRound = manager and manager.isRoundActive() and manager.isParticipant(player)
+				if not inRound and #heldItems.tools(player) > 0 then
+					heldItems.clear(player)
+					syncInventory(player)
+				end
+			end
+		end
 	end)
 
 	-- ===================== vending machines =====================
@@ -631,12 +689,16 @@ function ItemEconomy.init(ctx)
 					.. " (have " .. state.nickels .. ")")
 			return
 		end
-		if not freeSlot(state) then
+		local okCarry, reason = canCarry(player, machine.itemId)
+		if not okCarry then
+			ctx.remotes.BuyResult:FireClient(player, false, (reason or "Inventory full") .. "!")
+			return
+		end
+		if not giveItem(player, machine.itemId) then
 			ctx.remotes.BuyResult:FireClient(player, false, "Inventory full!")
 			return
 		end
-		state.nickels = state.nickels - def.cost
-		giveItem(player, machine.itemId)
+		state.nickels = math.max(0, state.nickels - def.cost)
 		syncNickels(player)
 		ctx.remotes.BuyResult:FireClient(player, true, def.displayName .. " bought!")
 	end

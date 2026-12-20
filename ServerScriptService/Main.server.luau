@@ -45,6 +45,7 @@ local ChainAI = require(engine.ChainAI)
 local BeansAI = require(engine.BeansAI)
 local DetentionSystem = require(engine.DetentionSystem)
 local ItemEconomy = require(engine.ItemEconomy)
+local HeldItems = require(engine.HeldItems)
 local NotebookSpawner = require(engine.NotebookSpawner)
 local ModifierService = require(engine.ModifierService)
 local ExitDoorManager = require(engine.ExitDoorManager)
@@ -61,6 +62,7 @@ local ctx = {
 	npcs = {}, -- ChatReviveAI / LpAI / FrostyAI register themselves
 	manager = nil, -- GameManager
 	economy = nil, -- ItemEconomy
+	heldItems = nil, -- HeldItems (slot 1 shown in the player's hand)
 	detention = nil, -- DetentionSystem
 	notebookSpawner = nil, -- NotebookSpawner
 	exitDoor = nil, -- ExitDoorManager
@@ -91,6 +93,7 @@ GuyAI.init(ctx) -- the mimic
 ChainAI.init(ctx) -- the shackler (Multiplayer/MATCH only; parked elsewhere)
 BeansAI.init(ctx) -- the gum-spitter (Multiplayer/MATCH only; parked elsewhere)
 
+HeldItems.init(ctx) -- the item in your hand (third person); before ItemEconomy, which drives it
 ItemEconomy.init(ctx)
 NotebookSpawner.init(ctx)
 ModifierService.init(ctx) -- after the NPCs/economy its features hook into; before GameManager drives it
