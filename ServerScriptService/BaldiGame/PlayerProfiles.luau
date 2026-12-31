@@ -81,7 +81,10 @@ function PlayerProfiles.init(ctx)
 	local LOCK_WAIT_SECONDS = 30 -- how long a join waits for another server to let go
 	local SESSION_ID = (game.JobId ~= "" and game.JobId) or ("studio-" .. HttpService:GenerateGUID(false))
 	local lockedAt = {} -- [player] = os.clock() of our last successful write (lock refresh)
-	local released = {} -- [userId] = true: lock handed back; a late save must not re-take it
+	local FINAL_SAVE_ATTEMPTS = 3 -- leaving is the last chance to save: retry it
+	local closing = setmetatable({}, { __mode = "k" }) -- [profile] = true: its final save has started
+	local closed = setmetatable({}, { __mode = "k" }) -- [profile] = true: its final save landed
+	local finalSaves = {} -- [userId] = final saves in flight; a quick rejoin waits for them
 	local profileStore, timeStore
 	pcall(function()
 		profileStore = DataStoreService:GetDataStore("TmodProfiles_v1")
@@ -130,6 +133,9 @@ function PlayerProfiles.init(ctx)
 	-- still holds it after LOCK_WAIT_SECONDS.
 	local function fetchStored(player)
 		local key = profileKey(player.UserId)
+		while finalSaves[player.UserId] and player.Parent do
+			task.wait(0.1) -- rejoined this server while the last visit is still saving
+		end
 		local deadline = os.clock() + LOCK_WAIT_SECONDS
 		local errors = 0
 		while player.Parent do
@@ -146,7 +152,6 @@ function PlayerProfiles.init(ctx)
 				end)
 			end)
 			if ok and not busy then
-				released[player.UserId] = nil
 				return true, result
 			end
 			if ok then
@@ -221,8 +226,9 @@ function PlayerProfiles.init(ctx)
 					end
 					if type(stored.ownedCosmetics) == "table" then
 						for id, owned in pairs(stored.ownedCosmetics) do
-							-- keep only ids that still exist in the config
-							if owned == true and Cosmetics.byId(id) then
+							-- keep ids this server doesn't know (bought on a newer
+							-- version): dropping them here would erase a purchase
+							if owned == true and type(id) == "string" then
 								profile.ownedCosmetics[id] = true
 							end
 						end
@@ -246,16 +252,10 @@ function PlayerProfiles.init(ctx)
 		return profile
 	end
 
-	-- Write the profile. releaseLock = this server is done with it (leaving
-	-- or shutting down): the lock is dropped so the next server loads at once.
-	local function save(player, releaseLock)
-		local profile = profiles[player]
-		if not profile or not profileStore or loadFailed[player] then
-			return
-		end
-		local userId = player.UserId
-		dirty[player] = nil
-		local record = {
+	-- What gets stored. Built inside UpdateAsync, in one go, so a purchase made
+	-- while a save is in flight is stored whole (balance AND item) or not at all.
+	local function buildRecord(profile, keepLock)
+		return {
 			wins = profile.wins,
 			curriculums = profile.curriculums,
 			bestTime = profile.bestTime,
@@ -268,33 +268,58 @@ function PlayerProfiles.init(ctx)
 			equippedCosmetics = profile.equippedCosmetics,
 			charmImage = profile.charmImage,
 			modifierLoadout = profile.modifierLoadout,
+			_lock = keepLock and { id = SESSION_ID, time = os.time() } or nil,
 		}
-		local stolen = false
-		local ok, err = pcall(function()
-			profileStore:UpdateAsync(profileKey(userId), function(stored)
-				stolen = type(stored) == "table" and type(stored._lock) == "table"
-					and stored._lock.id ~= SESSION_ID
-				if stolen then
-					return nil -- another server owns this profile now: never overwrite it
-				end
-				local keepLock = not (releaseLock or released[userId])
-				record._lock = keepLock and { id = SESSION_ID, time = os.time() } or nil
-				return record
+	end
+
+	-- Write the profile. final = this server is done with it (leaving or
+	-- shutting down): the lock is dropped so the next server loads at once.
+	-- Once a final save starts, any autosave still in flight writes nothing.
+	local function save(player, final)
+		local profile = profiles[player]
+		if not profile or not profileStore or loadFailed[player] or closed[profile] then
+			return
+		end
+		local userId = player.UserId
+		if final then
+			closing[profile] = true
+			finalSaves[userId] = (finalSaves[userId] or 0) + 1
+		end
+		dirty[player] = nil
+		local stolen, ok, err
+		local attempts = final and FINAL_SAVE_ATTEMPTS or 1 -- autosaves retry on the next pass
+		for attempt = 1, attempts do
+			ok, err = pcall(function()
+				profileStore:UpdateAsync(profileKey(userId), function(stored)
+					stolen = type(stored) == "table" and type(stored._lock) == "table"
+						and stored._lock.id ~= SESSION_ID
+					if stolen then
+						return nil -- another server owns this profile now: never overwrite it
+					end
+					if closed[profile] or (closing[profile] and not final) then
+						return nil -- a late save: the final one has it covered
+					end
+					return buildRecord(profile, not final)
+				end)
 			end)
-		end)
+			if ok then
+				break
+			end
+			if attempt < attempts then
+				task.wait(attempt)
+			end
+		end
+		if final then
+			if ok then
+				closed[profile] = true
+			end
+			finalSaves[userId] = finalSaves[userId] > 1 and finalSaves[userId] - 1 or nil
+		end
 		if ok and stolen then
 			loadFailed[player] = true -- stop saving: the other server's copy wins
 			warn("[Tmod] " .. player.Name .. "'s profile was taken over by another server; no longer saving it here.")
 		elseif ok then
 			lockedAt[player] = os.clock()
-			if releaseLock then
-				released[userId] = true
-				task.delay(LOCK_STALE_SECONDS, function()
-					if not Players:GetPlayerByUserId(userId) then
-						released[userId] = nil
-					end
-				end)
-			end
 		else
 			dirty[player] = true -- retry on the next autosave pass
 			warn("[Tmod] Profile save failed for " .. player.Name .. ": " .. tostring(err))
@@ -561,7 +586,8 @@ function PlayerProfiles.init(ctx)
 		for key, entry in pairs(layout) do
 			if HUD_KEYS[key] and type(entry) == "table" then
 				local x, y, scale = tonumber(entry.x), tonumber(entry.y), tonumber(entry.scale)
-				if x and y and scale then
+				-- n == n: not NaN, which a DataStore can't store (every save would fail)
+				if x and y and scale and x == x and y == y and scale == scale then
 					clean[key] = {
 						x = math.clamp(x, 0, 1),
 						y = math.clamp(y, 0, 1),
@@ -590,7 +616,7 @@ function PlayerProfiles.init(ctx)
 			clean.stopwatch = settings.stopwatch == true
 		end
 		local vol = tonumber(settings.sfxVolume)
-		clean.sfxVolume = vol and math.clamp(vol, 0, 1) or (defaults.sfxVolume or 1)
+		clean.sfxVolume = vol and vol == vol and math.clamp(vol, 0, 1) or (defaults.sfxVolume or 1)
 		local profile = self.get(player)
 		profile.settings = clean
 		markDirty(player)
@@ -688,8 +714,29 @@ function PlayerProfiles.init(ctx)
 		self.saveSettings(player, settings)
 	end)
 
+	-- Shop requests rebuild worn accessories for everyone and send a full
+	-- stats payload back, so each player gets a budget: SHOP_BURST at once,
+	-- refilling at SHOP_RATE a second. Past it, requests are dropped.
+	local SHOP_RATE, SHOP_BURST = 4, 8
+	local shopBudget = {} -- [player] = { tokens, at }
+	local function allowShopRequest(player)
+		local now = os.clock()
+		local budget = shopBudget[player]
+		if not budget then
+			budget = { tokens = SHOP_BURST, at = now }
+			shopBudget[player] = budget
+		end
+		budget.tokens = math.min(SHOP_BURST, budget.tokens + (now - budget.at) * SHOP_RATE)
+		budget.at = now
+		if budget.tokens < 1 then
+			return false
+		end
+		budget.tokens -= 1
+		return true
+	end
+
 	ctx.remotes.BuyCosmetic.OnServerEvent:Connect(function(player, id)
-		if type(id) ~= "string" then
+		if type(id) ~= "string" or not allowShopRequest(player) then
 			return
 		end
 		local ok, message = self.buyCosmetic(player, id)
@@ -701,7 +748,7 @@ function PlayerProfiles.init(ctx)
 	end)
 
 	ctx.remotes.EquipCosmetic.OnServerEvent:Connect(function(player, id)
-		if type(id) ~= "string" then
+		if type(id) ~= "string" or not allowShopRequest(player) then
 			return
 		end
 		local ok, message = self.equipCosmetic(player, id)
@@ -713,6 +760,9 @@ function PlayerProfiles.init(ctx)
 	end)
 
 	ctx.remotes.SetCharmImage.OnServerEvent:Connect(function(player, text)
+		if not allowShopRequest(player) then
+			return
+		end
 		local ok, message = self.setCharmImage(player, text)
 		if ok and ctx.accessories then
 			ctx.accessories.refresh(player) -- show the new picture on the worn chain
@@ -745,6 +795,8 @@ function PlayerProfiles.init(ctx)
 		loadFailed[player] = nil
 		lockedAt[player] = nil
 		statsDebounce[player] = nil
+		shopBudget[player] = nil
+		charmImageCooldown[player] = nil
 	end)
 
 	-- autosave: flush unsaved changes, and re-stamp every held lock before it
