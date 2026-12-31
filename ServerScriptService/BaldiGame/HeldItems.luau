@@ -39,14 +39,17 @@ function HeldItems.init(ctx)
 	local config = ctx.config
 	local heldCfg = config.HELD_ITEMS or {}
 
-	-- the player's equipped skin for an item (color + image)
+	-- the player's equipped skin for an item (color + image), or the default
+	-- look while their profile is still loading. This must never wait: item
+	-- limits and prices are checked just before the Tool is made, and a wait
+	-- in between would let several pickups or purchases pass the same check.
 	local function lookFor(player, itemId)
 		local profiles = ctx.profiles
 		if not profiles then
 			return {}
 		end
-		local ok, profile = pcall(profiles.get, player)
-		if not ok or type(profile) ~= "table" then
+		local profile = profiles.peek(player)
+		if not profile then
 			return {}
 		end
 		return {
