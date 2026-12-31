@@ -51,7 +51,7 @@ function SilverMinigame.init(ctx)
 
 	local function hasScissors()
 		local items = ctx.controllers.ItemUseClient
-		return items ~= nil and (items.slots[1] == "SCISSORS" or items.slots[2] == "SCISSORS")
+		return items ~= nil and items.has ~= nil and items.has("SCISSORS")
 	end
 
 	RunService.RenderStepped:Connect(function(dt)

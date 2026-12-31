@@ -61,6 +61,7 @@ local INIT_ORDER = {
 	"HudController",
 	"StaminaController",
 	"ItemUseClient",
+	"HeldItemClient", -- the 3D item in your hands (first-person viewmodel + arm pose); after ItemUseClient
 	"VendingMachineUI",
 	"DetentionOverlay",
 	"FrostyVignette",

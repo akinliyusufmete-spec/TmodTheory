@@ -153,6 +153,7 @@ GameConfig.ITEMS = {
 		displayName = "BSODA",
 		description = "Fires a fizzy blast that knocks a character back 20 studs and stuns it for 3 seconds.",
 		cost = 1,
+		maxCarry = 1, -- at most one in the backpack
 		color = { 40, 120, 255 }, -- RGB, built into Color3 where used
 	},
 	ZESTY = {
@@ -160,6 +161,7 @@ GameConfig.ITEMS = {
 		displayName = "Zesty Bar",
 		description = "Instantly restores your stamina to 100 and clears exhaustion.",
 		cost = 1,
+		maxCarry = 1,
 		color = { 250, 200, 40 },
 	},
 	SCISSORS = {
@@ -184,6 +186,43 @@ GameConfig.ITEMS = {
 GameConfig.ITEM_SPAWNER = {
 	ENABLED = true,
 	INTERVAL = 80, -- seconds between restock checks
+}
+
+-- ========== Held items (3D) ==========
+-- Items live in Roblox's backpack (the hotbar): press a number or click a
+-- slot to hold that item, then click / tap or press Q to use it. A held item
+-- is a 3D model like an FPS gun or knife: in first person it sits at the
+-- bottom right of the screen (bobs while you walk, sways when you turn, and
+-- plays a motion when you use it); other players see it in your right hand.
+--
+-- Models: put your own in ReplicatedStorage/BaldiAssets/HeldItems/<ID> (or the
+-- world pickup model in BaldiAssets/Items/<ID> is used). Add an Attachment
+-- named "Grip" where the hand holds it (-Z forward, +Y up). No model = a
+-- placeholder tinted with the equipped skin. See HeldItemModels.
+--
+-- Per item:
+--   size           longest side in studs (your model is scaled to it; set the
+--                  attribute KeepScale = true on it to skip)
+--   view           first-person spot vs the camera: {right, up, forward(-),
+--                  pitch, yaw, roll} (studs, degrees)
+--   grip           third-person offset in the hand: {x, y, z, rx, ry, rz}
+--   use            motion when you use it: "spray" | "eat" | "drop" | "snip"
+--   modelRotation  {rx, ry, rz} fix-up turn for YOUR model if it's held the
+--                  wrong way round (degrees; placeholders don't need it)
+GameConfig.HELD_ITEMS = {
+	ENABLED = true,
+	FIRST_PERSON_DISTANCE = 1.5, -- camera within this many studs of the head = first person
+	SHOW_ARM = true, -- draw a simple arm holding the item in first person
+	VIEW_SCALE = 0.4, -- shrinks the viewmodel AND pulls it closer, so it looks the same size but pokes into walls far less
+	EQUIP_TIME = 0.2, -- seconds to raise / lower when the item changes
+	BOB = 1, -- walk bob strength (0 = off)
+	SWAY = 1, -- turn sway strength (0 = off)
+	ITEMS = {
+		BSODA = { size = 1.15, view = { 1.0, -0.95, -2.2, 0, -20, 0 }, grip = { 0, 0, 0, 0, 0, 0 }, use = "spray" },
+		ZESTY = { size = 1.1, view = { 0.95, -0.9, -2.1, 10, -18, -8 }, grip = { 0, 0, 0, 0, 0, 0 }, use = "eat" },
+		SCISSORS = { size = 1.1, view = { 0.95, -0.85, -2.0, 5, 8, 0 }, grip = { 0, 0, 0, 0, 0, 0 }, use = "snip" },
+		ALARM = { size = 0.85, view = { 0.95, -0.85, -2.1, 0, -20, 0 }, grip = { 0, 0, 0, 0, 0, 0 }, use = "drop" },
+	},
 }
 
 -- ========== Cosmetics shop ==========
@@ -344,6 +383,7 @@ GameConfig.COSMETICS = {
 	-- { id = "charm_crown", target = "CHARM", displayName = "Crown", description = "Escaped once.", color = { 240, 200, 60 }, image = "", charm = "Crown", badge = "TMOD_THEORY", unlock = "Win a game" },
 }
 
+GameConfig.MAX_ITEMS = 6 -- most items a player's backpack (hotbar) holds; ITEMS[id].maxCarry caps one kind
 GameConfig.PICKUP_RADIUS = 3.5 -- walking this close to a NICKEL grabs it (items use the prompt below)
 
 -- World item pickups: a ProximityPrompt on each item. Press the key / gamepad

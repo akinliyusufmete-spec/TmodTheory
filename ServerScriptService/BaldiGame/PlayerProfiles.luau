@@ -350,6 +350,12 @@ function PlayerProfiles.init(ctx)
 		return profile
 	end
 
+	-- The profile if it has loaded, else nil. Never waits, for code that must
+	-- not yield halfway through a check (giving and buying items).
+	function self.peek(player)
+		return profiles[player]
+	end
+
 	function self.isUnlocked(player)
 		return self.get(player).wins > 0
 	end

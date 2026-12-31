@@ -197,6 +197,12 @@ function HudController.init(ctx)
 		end
 	end
 
+	-- Items moved to Roblox's backpack hotbar: ItemUseClient hides the old
+	-- two-square bar.
+	function self.hideItemSlots()
+		inventory.Visible = false
+	end
+
 	-- ===================== nickels =====================
 
 	local nickelFrame = main:WaitForChild("NickleCounter")
