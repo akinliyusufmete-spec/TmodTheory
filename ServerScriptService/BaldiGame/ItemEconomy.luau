@@ -206,7 +206,7 @@ function ItemEconomy.init(ctx)
 		if not itemId then
 			return
 		end
-		-- claim it first: giving can wait on the profile (skin look)
+		-- claim it first, so one pickup can only ever be given once
 		pickup:SetAttribute("Collected", true)
 		local ok, reason = giveItem(player, itemId)
 		if ok then
