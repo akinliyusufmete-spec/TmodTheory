@@ -43,6 +43,10 @@ local GameConfig = require(script.Parent.GameConfig)
 
 local HeldItemModels = {}
 
+-- the first-person arms and item are in this collision group; it collides with
+-- nothing (registered by ServerScriptService.BaldiGame.HeldItems)
+HeldItemModels.NO_COLLIDE_GROUP = "HeldItemViewmodel"
+
 local METAL = Color3.fromRGB(200, 200, 210)
 
 local function itemCfg(itemId)
@@ -175,10 +179,10 @@ function PLACEHOLDERS.NOTEBOOK(model, color, image)
 	end
 end
 
--- Color a notebook's cover (parts named Cover / CoverBack).
+-- Color a notebook's cover (parts named Cover / CoverBack / NotebookBase).
 function HeldItemModels.tintCover(model, color)
 	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("BasePart") and (d.Name == "Cover" or d.Name == "CoverBack") then
+		if d:IsA("BasePart") and (d.Name == "Cover" or d.Name == "CoverBack" or d.Name == "NotebookBase") then
 			d.Color = color
 		end
 	end

@@ -1,6 +1,6 @@
 # R6 viewmodel arms with your own animations
 
-Status: waiting for approval.
+Status: approved 2027-01-01. Use timing follows the event markers (see the plan).
 
 ## Why
 In first person, held items should look like *you* holding them: your own R6
@@ -41,7 +41,8 @@ Studio. Each item also gets an Inspect animation.
   Scissors and Alarm Clock use the placeholder models until real ones exist.
 - **Equip:** plays once when the item comes out.
 - **Hold:** loops. Without one, the last frame of Equip is held.
-- **Use:** plays on click, then returns to Hold. Using an item never waits for it.
+- **Use:** plays on click, then returns to Hold. The item takes effect at its
+  event marker; without a loaded Use animation it takes effect at once.
 - **Inspect:** plays once, then returns to Hold. Using or switching stops it. It
   cannot start during Equip or Use, or while a minigame is open.
 - **Missing animations:** an item with neither Equip nor Hold uses a default

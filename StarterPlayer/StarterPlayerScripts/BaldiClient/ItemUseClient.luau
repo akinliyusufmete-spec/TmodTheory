@@ -8,8 +8,11 @@
 	    or the on-screen USE button on touch, fires UseItem with the held Tool
 	    and the camera look direction (only BSODA needs the direction). A click
 	    on something clickable in the world (a pickup) is that click only.
-	  - Collected notebooks (HoldOnly) just play their "show" motion.
-	  - E and Q no longer touch items; they are pickup prompt / minigame keys.
+	  - With a Use animation (HeldItemClient), UseItem is sent when the
+	    animation reaches its event marker, not at the click. Put the item away
+	    before that and it isn't used.
+	  - Collected notebooks (HoldOnly) can't be used.
+	  - E no longer touches items; Q inspects the held one (HeldItemClient).
 	  - InventoryChanged lists every carried item id; `slots` mirrors it and
 	    has(itemId) answers "am I carrying one?" (the scissors buttons).
 
@@ -45,8 +48,15 @@ function ItemUseClient.init(ctx)
 		hud.hideItemSlots()
 	end
 
-	-- HeldItemClient listens here: onUsed(itemId) right after a use is sent
-	-- (it plays the item's use motion on the first-person viewmodel)
+	-- HeldItemClient plays the Use animation: play(itemId, tool, activate,
+	-- sound) returns false when it has none, and the item is used at once
+	local useAnimation = nil
+	function self.setUseAnimation(play)
+		useAnimation = play
+	end
+
+	-- onUsed(itemId): an item was used without a Use animation (HeldItemClient
+	-- plays a code motion instead)
 	function self.onUsed(callback)
 		table.insert(usedCallbacks, callback)
 	end
@@ -87,26 +97,50 @@ function ItemUseClient.init(ctx)
 		end
 		return false
 	end
+	self.minigameOpen = minigameOpen
+
+	local function once(callback)
+		local done = false
+		return function()
+			if not done then
+				done = true
+				callback()
+			end
+		end
+	end
 
 	local function useHeld()
 		if minigameOpen() then
 			return
 		end
 		local tool = self.heldTool()
-		if not tool then
+		if not tool or tool:GetAttribute("HoldOnly") then
 			return
 		end
 		if os.clock() - lastUse < 0.3 then
 			return
 		end
 		lastUse = os.clock()
-		if not tool:GetAttribute("HoldOnly") then
+		local itemId = tool:GetAttribute("ItemId")
+		local activate = once(function()
+			-- it may have been put away, or a minigame opened, since the click
+			if self.heldTool() ~= tool or minigameOpen() then
+				return
+			end
 			local camera = workspace.CurrentCamera
 			local direction = camera and camera.CFrame.LookVector or Vector3.new(0, 0, -1)
 			ctx.remotes.UseItem:FireServer(direction, tool)
-			sounds.play("use")
+		end)
+		local held = ctx.config.HELD_ITEMS
+		local itemCfg = held and held.ITEMS and held.ITEMS[itemId] or {}
+		local sound = once(function()
+			sounds.play(itemCfg.useSound or "use")
+		end)
+		if useAnimation and useAnimation(itemId, tool, activate, sound) then
+			return
 		end
-		local itemId = tool:GetAttribute("ItemId")
+		activate()
+		sound()
 		for _, callback in ipairs(usedCallbacks) do
 			task.spawn(callback, itemId)
 		end

@@ -21,6 +21,7 @@
 	image, else AssetConfig.IMAGES.ITEMS[id].
 ]]
 
+local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local shared = ReplicatedStorage:WaitForChild("BaldiShared")
@@ -28,6 +29,17 @@ local HeldItemModels = require(shared:WaitForChild("HeldItemModels"))
 local Cosmetics = require(shared:WaitForChild("Cosmetics"))
 
 local HeldItems = {}
+
+-- the client puts its first-person arms in this group (see ViewmodelRig)
+local function registerNoCollideGroup()
+	local group = HeldItemModels.NO_COLLIDE_GROUP
+	if not PhysicsService:IsCollisionGroupRegistered(group) then
+		PhysicsService:RegisterCollisionGroup(group)
+	end
+	for _, other in ipairs(PhysicsService:GetRegisteredCollisionGroups()) do
+		PhysicsService:CollisionGroupSetCollidable(group, other.name, false)
+	end
+end
 
 local function cfgFrame(list)
 	if type(list) ~= "table" then
@@ -38,6 +50,7 @@ local function cfgFrame(list)
 end
 
 function HeldItems.init(ctx)
+	registerNoCollideGroup()
 	local self = {}
 	local config = ctx.config
 	local heldCfg = config.HELD_ITEMS or {}

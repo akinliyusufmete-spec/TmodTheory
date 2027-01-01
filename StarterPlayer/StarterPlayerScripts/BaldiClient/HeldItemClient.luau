@@ -1,29 +1,32 @@
 --[[
 	HeldItemClient (ModuleScript, StarterPlayerScripts.BaldiClient.HeldItemClient)
 
-	The FIRST-PERSON half of holding items, FPS style: the item you hold from the hotbar is a
-	3D viewmodel at the bottom right of the screen.
-	  - raises in when you pick up / swap to an item, lowers out when it leaves
-	  - bobs while you walk (more while sprinting), sways when you turn
-	  - plays a motion when you use it (GameConfig.HELD_ITEMS.ITEMS[id].use):
-	      spray  BSODA: kicks back like a shot
-	      eat    Zesty: lifted to your mouth
-	      drop   Alarm: lowered to the floor
-	      snip   Scissors: a quick snip
-	      show   Notebooks: brought up in front of you for a look
+	The FIRST-PERSON half of holding items, FPS style: your own R6 arms hold
+	the item you picked from the hotbar (the rig is built by ViewmodelRig).
+	  - your animations: GameConfig.HELD_ITEMS.ITEMS[id].animations
+	      Equip    once, when the item comes up
+	      Hold     loops while you hold it (none: Equip's last frame stays)
+	      Use      on click. The item takes effect at the event marker named in
+	               useMarkers.activate and its sound plays at useMarkers.sound
+	      Inspect  once, on the SWAP key (Q / gamepad Y); using or switching
+	               items stops it, and it is off while a minigame is open
+	  - an item with no animations is held in a raised arm and plays a code
+	    motion when used (ITEMS[id].use):
+	      spray  kicks back like a shot        eat   lifted to your mouth
+	      drop   lowered to the floor          snip  a quick snip
+	  - walk bob and turn sway are always added on top
 	  - the held Tool's own model (what other players see in your hand) is
 	    hidden locally while you're in first person
 
 	Only shown in first person (camera within FIRST_PERSON_DISTANCE of the
-	head). Everything here is cosmetic; the server still decides what you hold
-	and what using it does.
+	head). The server still decides what you hold and what using it does.
 ]]
 
+local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local HeldItemModels = require(ReplicatedStorage:WaitForChild("BaldiShared"):WaitForChild("HeldItemModels"))
+local ViewmodelRig = require(script.Parent:WaitForChild("ViewmodelRig"))
 
 local HeldItemClient = {}
 
@@ -49,13 +52,6 @@ local USE_MOTIONS = {
 			return CFrame.new(-0.2 * t, -1.4 * t * t, -0.3 * t) * CFrame.Angles(math.rad(-40) * t, 0, 0)
 		end,
 	},
-	show = {
-		duration = 1.1,
-		pose = function(t)
-			local p = math.clamp(math.sin(math.pi * t) * 1.8, 0, 1) -- up, hold, down
-			return CFrame.new(-0.75 * p, 0.6 * p, 0.1 * p) * CFrame.Angles(math.rad(6) * p, math.rad(16) * p, 0)
-		end,
-	},
 	snip = {
 		duration = 0.3,
 		pose = function(t)
@@ -64,6 +60,11 @@ local USE_MOTIONS = {
 		end,
 	},
 }
+
+local FADE = 0.12 -- seconds to blend between two animations
+local LAST_FRAME = 0.05 -- a track is held this far before its end
+local ACCEPT_TIME = 0.6 -- after Use, wait this long for the server to take the item
+local LOAD_TIME = 1.5 -- an animation still missing after this: use the raised arm
 
 local function lerp(a, b, alpha)
 	return a + (b - a) * alpha
@@ -85,9 +86,11 @@ function HeldItemClient.init(ctx)
 	local SWAY = cfg.SWAY or 1
 	local FP_DISTANCE = cfg.FIRST_PERSON_DISTANCE or 1.5
 
-	local shown = nil -- { itemId, skin, model }
+	local shown = nil -- { itemId, key, rig, model, since, raised, tool }
 	local raise = 0 -- 0 = lowered out of view, 1 = held up
-	local action = nil -- { motion, started }
+	local action = nil -- code motion: { motion, started }
+	local using = nil -- Use animation: { track, activate, sound, tool, frozenAt }
+	local visible = false -- drawn this frame (first person, in the world)
 	local bobTime, bobAmount = 0, 0
 	local sway = Vector2.zero
 	local lastCamera = nil
@@ -109,50 +112,185 @@ function HeldItemClient.init(ctx)
 		return { color = tint or cosmetics.getColor(itemId), image = cosmetics.getImage(itemId) }
 	end
 
-	-- a simple hand + forearm gripping the item, in the item's (unscaled) space
-	local function addArm(model)
-		local character = player.Character
-		local limb = character and (character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm"))
-		local skin = limb and limb.Color or Color3.fromRGB(234, 184, 146)
-		local handle = model.PrimaryPart
-		local function armPart(name, size, cframe)
-			local p = Instance.new("Part")
-			p.Name = name
-			p.Size = size
-			p.Color = skin
-			p.Material = Enum.Material.SmoothPlastic
-			p.Anchored = true
-			p.CanCollide = false
-			p.CanQuery = false
-			p.CanTouch = false
-			p.CastShadow = false
-			p.Massless = true
-			p.CFrame = cframe
-			p.Parent = model
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = handle
-			weld.Part1 = p
-			weld.Parent = p
+	-- ---------- animations ----------
+
+	-- fetch every animation now, so the first equip and use don't wait for it
+	task.spawn(function()
+		local list = {}
+		for _, item in pairs(cfg.ITEMS or {}) do
+			for _, id in pairs(item.animations or {}) do
+				local url = ViewmodelRig.assetId(id)
+				if url then
+					local animation = Instance.new("Animation")
+					animation.AnimationId = url
+					table.insert(list, animation)
+				end
+			end
 		end
-		armPart("ViewHand", Vector3.new(0.42, 0.42, 0.5), CFrame.new(0.22, -0.2, 0.12))
-		armPart("ViewForearm", Vector3.new(0.4, 0.4, 1.4), CFrame.new(0.32, -0.42, 0.95) * CFrame.Angles(math.rad(12), math.rad(-8), 0))
+		pcall(ContentProvider.PreloadAsync, ContentProvider, list)
+	end)
+
+	-- the item's track, only once its animation has really loaded
+	local function ready(name)
+		local track = shown and shown.rig.tracks[name]
+		return track and track.Length > 0 and track or nil
 	end
 
-	local function buildViewmodel(itemId, tint)
-		local model = HeldItemModels.build(itemId, lookOf(itemId, tint))
-		model.Name = "HeldItemViewmodel"
-		if cfg.SHOW_ARM ~= false then
-			addArm(model)
-		end
-		model:ScaleTo(model:GetScale() * SCALE) -- around the grip; offsets are scaled to match
-		return model
+	local function playing(name)
+		local track = ready(name)
+		return track ~= nil and track.IsPlaying
 	end
 
-	local function viewFrame(itemId)
-		local v = itemCfg(itemId).view or { 1.0, -0.95, -2.2, 0, -20, 0 }
-		local position = CFrame.new((v[1] or 0) * SCALE, (v[2] or 0) * SCALE, (v[3] or 0) * SCALE)
-		local rotation = CFrame.Angles(math.rad(v[4] or 0), math.rad(v[5] or 0), math.rad(v[6] or 0))
-		return position, rotation
+	local function stop(name)
+		local track = shown and shown.rig.tracks[name]
+		if track and track.IsPlaying then
+			track:Stop(FADE)
+		end
+	end
+
+	-- Equip and Hold: called every frame, so a late-loading animation still starts
+	local function keepHolding()
+		local equip, hold = ready("Equip"), ready("Hold")
+		if equip and not shown.equipped then
+			shown.equipped = true
+			equip:Play(0)
+		end
+		if hold then
+			if not hold.IsPlaying then
+				hold:Play(0) -- underneath: Equip, Use and Inspect have a higher priority
+			end
+		elseif equip and equip.IsPlaying and equip.TimePosition >= equip.Length - LAST_FRAME then
+			equip:AdjustSpeed(0)
+		elseif equip and not equip.IsPlaying and not using and not playing("Inspect") then
+			equip:Play(FADE) -- back to its last frame after Use or Inspect
+			equip.TimePosition = equip.Length - LAST_FRAME
+		end
+		local raised = not equip and not hold
+			and (shown.still or os.clock() - shown.since > LOAD_TIME)
+		if raised ~= shown.raised then
+			shown.raised = raised
+			shown.rig.setRaised(raised)
+		end
+	end
+
+	local function removeShown()
+		if using then
+			using.cancelled = true
+			using = nil
+		end
+		if shown then
+			shown.model:Destroy()
+			shown = nil
+		end
+	end
+
+	local function show(itemId, key, tool, tint, character, camera)
+		local rig = ViewmodelRig.build(itemId, lookOf(itemId, tint), character, cfg)
+		rig.model:PivotTo(camera.CFrame * CFrame.new(0, -50, 0)) -- out of view until placed
+		rig.model.Parent = camera
+		rig.loadTracks()
+		shown = {
+			itemId = itemId,
+			key = key,
+			tool = tool,
+			rig = rig,
+			model = rig.model,
+			since = os.clock(),
+			raised = false,
+			still = rig.tracks.Equip == nil and rig.tracks.Hold == nil,
+			fromHead = rig.head.CFrame:ToObjectSpace(rig.model:GetPivot()),
+		}
+		raise = rig.tracks.Equip and 1 or 0 -- Equip brings the item up by itself
+	end
+
+	-- ItemUseClient asks for the Use animation. Returns false when there is
+	-- none to play (the item then takes effect at once). activate() and
+	-- sound() may be called more than once; only the first call counts.
+	local function playUse(itemId, tool, activate, sound)
+		if using then
+			return true -- one use at a time
+		end
+		if not visible or not shown or shown.itemId ~= itemId or shown.tool ~= tool then
+			return false
+		end
+		local track = ready("Use")
+		if not track then
+			return false
+		end
+		stop("Inspect")
+		stop("Equip")
+		local current = { track = track, activate = activate, sound = sound, tool = tool }
+		using = current
+		local markers = itemCfg(itemId).useMarkers or {}
+		local function onMarker(name, callback)
+			if name then
+				track:GetMarkerReachedSignal(name):Once(function()
+					if not current.cancelled then
+						callback()
+					end
+				end)
+			end
+		end
+		onMarker(markers.sound, sound)
+		onMarker(markers.activate, function()
+			current.activated = true
+			activate()
+		end)
+		track:Play(FADE)
+		track:AdjustSpeed(1)
+		return true
+	end
+
+	-- the Use animation reached its end, or was stopped
+	local function updateUse(now, heldTool)
+		local current = using
+		local track = current.track
+		if heldTool ~= current.tool and not current.activated then
+			-- switched away (or lost the item) before it took effect
+			current.cancelled = true
+			using = nil
+			track:Stop(FADE)
+			return
+		end
+		if not current.frozenAt then
+			if track.IsPlaying and track.TimePosition < track.Length - LAST_FRAME then
+				return
+			end
+			if track.IsPlaying then
+				track:AdjustSpeed(0)
+			end
+			current.frozenAt = now
+			-- an animation without the markers still uses the item
+			current.sound()
+			if not current.activated then
+				current.activated = true
+				current.activate()
+			end
+		end
+		-- stay on the last frame until the server has taken the item, so a used
+		-- item never pops back into your hand
+		if heldTool ~= current.tool then
+			using = nil
+		elseif now - current.frozenAt > ACCEPT_TIME then
+			using = nil
+			track:Stop(FADE)
+		end
+	end
+
+	local function inspect()
+		if not visible or not shown or using or action or itemUse.minigameOpen() then
+			return
+		end
+		local track = ready("Inspect")
+		if track and not track.IsPlaying and not playing("Equip") then
+			track:Play(FADE)
+		end
+	end
+
+	-- where the rig's head sits relative to the camera (studs)
+	local function offsetOf(itemId)
+		local v = itemCfg(itemId).offset or {}
+		return CFrame.new((v[1] or 0) * SCALE, (v[2] or 0) * SCALE, (v[3] or 0) * SCALE)
 	end
 
 	-- a motion CFrame in unscaled studs -> viewmodel scale
@@ -185,6 +323,9 @@ function HeldItemClient.init(ctx)
 	-- ---------- events ----------
 
 	if itemUse then
+		itemUse.setUseAnimation(playUse)
+		ctx.controllers.InputHandler.onSwap(inspect)
+		-- used without an animation: the code motion
 		itemUse.onUsed(function(itemId)
 			if not shown or shown.itemId ~= itemId or raise < 0.5 then
 				return
@@ -217,54 +358,58 @@ function HeldItemClient.init(ctx)
 		local wanted = heldTool and heldTool:GetAttribute("ItemId")
 		local desired = alive and wanted or nil
 		local tint = heldTool and heldTool:GetAttribute("LookColor") or nil
-		local desiredSkin = desired and (skinOf(desired) .. (tint and tint:ToHex() or "")) or nil
+		local key = desired and table.concat({
+			desired,
+			skinOf(desired),
+			tint and tint:ToHex() or "",
+			ViewmodelRig.lookKey(character),
+		}, "/") or nil
 		local firstPerson = alive and isFirstPerson(camera, character)
 
 		hideOwnCopy(heldTool, firstPerson)
 
-		-- a use motion plays out before the next item comes up
+		-- a use plays out before the next item comes up
 		local now = os.clock()
-		local busy = false
-		if action then
-			if now - action.started >= action.motion.duration then
-				action = nil
-			else
-				busy = true
-			end
+		if using then
+			updateUse(now, heldTool)
 		end
+		if action and now - action.started >= action.motion.duration then
+			action = nil
+		end
+		local busy = using ~= nil or action ~= nil
 
 		local changed = (shown == nil and desired ~= nil)
-			or (shown ~= nil and (shown.itemId ~= desired or shown.skin ~= desiredSkin))
+			or (shown ~= nil and (shown.key ~= key or shown.tool ~= heldTool))
 		if changed and not busy then
-			if shown and raise > 0 then
+			if shown and raise > 0 and firstPerson then
 				raise = math.max(0, raise - dt / EQUIP_TIME) -- lower the old one first
 			else
-				if shown then
-					shown.model:Destroy()
-					shown = nil
-				end
+				removeShown()
 				if desired then
-					shown = { itemId = desired, skin = desiredSkin, model = buildViewmodel(desired, tint) }
-					raise = 0
+					show(desired, key, heldTool, tint, character, camera)
 				end
 			end
 		elseif shown then
 			raise = math.min(1, raise + dt / EQUIP_TIME)
 		end
 
+		visible = shown ~= nil and firstPerson
 		if not shown then
 			lastCamera = camera.CFrame
 			return
 		end
 
 		local model = shown.model
-		if not firstPerson then
-			model.Parent = nil
-			lastCamera = camera.CFrame
-			return
-		end
 		if model.Parent ~= camera then
 			model.Parent = camera
+		end
+		if not changed then
+			keepHolding()
+		end
+		if not firstPerson then
+			model:PivotTo(camera.CFrame * CFrame.new(0, -50, 0))
+			lastCamera = camera.CFrame
+			return
 		end
 
 		-- walk bob
@@ -308,8 +453,7 @@ function HeldItemClient.init(ctx)
 			use = action.motion.pose(math.clamp((now - action.started) / action.motion.duration, 0, 1))
 		end
 
-		local position, rotation = viewFrame(shown.itemId)
-		model:PivotTo(camera.CFrame * position * swayFrame * scaled(bob * lower * use) * rotation)
+		model:PivotTo(camera.CFrame * offsetOf(shown.itemId) * swayFrame * scaled(bob * lower * use) * shown.fromHead)
 	end
 
 	RunService:BindToRenderStep("HeldItemViewmodel", Enum.RenderPriority.Camera.Value + 1, step)

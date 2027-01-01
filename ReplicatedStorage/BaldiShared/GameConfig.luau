@@ -191,9 +191,11 @@ GameConfig.ITEM_SPAWNER = {
 -- ========== Held items (3D) ==========
 -- Items live in Roblox's backpack (the hotbar): press a number or click a
 -- slot to hold that item, then click / tap to use it. A held item
--- is a 3D model like an FPS gun or knife: in first person it sits at the
--- bottom right of the screen (bobs while you walk, sways when you turn, and
--- plays a motion when you use it); other players see it in your right hand.
+-- is a 3D model: in first person your own R6 arms hold it and play the item's
+-- animations; other players see it in your right hand.
+--
+-- First-person rigs: a copy of the rig each item was animated on goes in
+-- BaldiAssets/ViewmodelRigs/<ID>. No rig = a plain raised arm (ViewmodelRig).
 --
 -- Models: put your own in ReplicatedStorage/BaldiAssets/HeldItems/<ID> (or the
 -- world pickup model in BaldiAssets/Items/<ID> is used). Add an Attachment
@@ -203,11 +205,16 @@ GameConfig.ITEM_SPAWNER = {
 -- Per item:
 --   size           longest side in studs (your model is scaled to it; set the
 --                  attribute KeepScale = true on it to skip)
---   view           first-person spot vs the camera: {right, up, forward(-),
---                  pitch, yaw, roll} (studs, degrees)
+--   animations     first-person animation ids: Equip, Hold (loops), Use, Inspect
+--                  (Q). Leave one out if it isn't made yet.
+--   useMarkers     event markers in the Use animation: activate = the item takes
+--                  effect, sound = its sound plays. No Use animation = at the click.
+--   useSound       sound name in AssetConfig.SOUNDS ("use" if left out)
+--   offset         first-person nudge of the whole arms: {right, up, back} (studs)
 --   grip           third-person offset in the hand: {x, y, z, rx, ry, rz}
---   use            motion when you use it: "spray" | "eat" | "drop" | "snip" | "show"
---   holdOnly       true = just for holding: clicking plays the motion, nothing is used up
+--   use            code motion when there is no Use animation:
+--                  "spray" | "eat" | "drop" | "snip"
+--   holdOnly       true = just for holding: clicking does nothing
 --
 -- NOTEBOOK is your collected notebooks: one hotbar slot that counts up as you
 -- collect them. It doesn't take up any of MAX_ITEMS.
@@ -216,17 +223,50 @@ GameConfig.ITEM_SPAWNER = {
 GameConfig.HELD_ITEMS = {
 	ENABLED = true,
 	FIRST_PERSON_DISTANCE = 1.5, -- camera within this many studs of the head = first person
-	SHOW_ARM = true, -- draw a simple arm holding the item in first person
+	SHOW_ARM = true, -- draw your arms in first person (false = only the item)
+	ARM_THICKNESS = 0.85, -- first-person arm width (1 = full R6 arm)
 	VIEW_SCALE = 0.4, -- shrinks the viewmodel AND pulls it closer, so it looks the same size but pokes into walls far less
 	EQUIP_TIME = 0.2, -- seconds to raise / lower when the item changes
 	BOB = 1, -- walk bob strength (0 = off)
 	SWAY = 1, -- turn sway strength (0 = off)
 	ITEMS = {
-		BSODA = { size = 1.15, view = { 1.0, -0.95, -2.2, 0, -20, 0 }, grip = { 0, 0, 0, 0, 0, 0 }, use = "spray" },
-		ZESTY = { size = 1.1, view = { 0.95, -0.9, -2.1, 10, -18, -8 }, grip = { 0, 0, 0, 0, 0, 0 }, use = "eat" },
-		SCISSORS = { size = 1.1, view = { 0.95, -0.85, -2.0, 5, 8, 0 }, grip = { 0, 0, 0, 0, 0, 0 }, use = "snip" },
-		ALARM = { size = 0.85, view = { 0.95, -0.85, -2.1, 0, -20, 0 }, grip = { 0, 0, 0, 0, 0, 0 }, use = "drop" },
-		NOTEBOOK = { size = 1.3, view = { 0.9, -0.85, -2.1, -8, -18, 4 }, grip = { 0, 0, 0, 0, 0, 0 }, use = "show", holdOnly = true },
+		BSODA = {
+			size = 1.15,
+			grip = { 0, 0, 0, 0, 0, 0 },
+			use = "spray",
+			offset = { -0.2, 0.55, -0.45 },
+			useSound = "bsoda",
+			useMarkers = { activate = "BsodaProjectile", sound = "BsodaSound" },
+			animations = {
+				Equip = "123823652559055",
+				Hold = "71976862007682",
+				Use = "117728122380482",
+				Inspect = "111444909870654",
+			},
+		},
+		ZESTY = {
+			size = 1.1,
+			grip = { 0, 0, 0, 0, 0, 0 },
+			use = "eat",
+			offset = { -0.1, 0.3, -0.3 },
+			useSound = "zesty",
+			useMarkers = { activate = "ZestyBarActivate", sound = "ZestyBarSound" },
+			animations = {
+				Equip = "135154903859055",
+				Hold = "99494312649739",
+				Use = "118761000020369",
+				Inspect = "135436240622073",
+			},
+		},
+		SCISSORS = { size = 1.1, grip = { 0, 0, 0, 0, 0, 0 }, offset = { -0.2, 0.35, -0.3 }, use = "snip" },
+		ALARM = { size = 0.85, grip = { 0, 0, 0, 0, 0, 0 }, offset = { -0.2, 0.35, -0.3 }, use = "drop" },
+		NOTEBOOK = {
+			size = 1.3,
+			grip = { 0, 0, 0, 0, 0, 0 },
+			offset = { -0.1, 0.65, -0.45 },
+			holdOnly = true,
+			animations = { Equip = "99721627526919", Hold = "87370290332449" },
+		},
 	},
 }
 
