@@ -397,7 +397,7 @@ GameConfig.PICKUP_RADIUS = 3.5 -- walking this close to a NICKEL grabs it (items
 -- never also fires "use item".
 GameConfig.PICKUP_PROMPT = {
 	ACTION_TEXT = "Pick up",
-	KEY = "R", -- Enum.KeyCode name
+	KEY = "E", -- Enum.KeyCode name
 	GAMEPAD_KEY = "ButtonX",
 	HOLD = 0, -- seconds to hold (0 = instant press)
 	DISTANCE = 14, -- studs
@@ -682,7 +682,7 @@ GameConfig.NPC = {
 		-- Knows where the nearest player is from anywhere on the map and
 		-- hunts relentlessly. Set false to require line of sight within
 		-- SIGHT_RANGE instead.
-		OMNISCIENT = false, -- true = old always-knows-where-you-are behaviour
+		OMNISCIENT = true, -- true = old always-knows-where-you-are behaviour
 		DASH_SPEED = 25, -- how fast each dash moves him while chasing
 		SIGHT_RANGE = 90, -- studs, calm (grows to SIGHT_RANGE_ENRAGED with heat)
 		SIGHT_RANGE_ENRAGED = 1000, -- sight range at full heat
@@ -715,7 +715,7 @@ GameConfig.NPC = {
 		-- Detention escalates and the DETENTION_FORFEIT_AT-th catch forfeits.
 		ROAM_SPEED = 13,
 		CHASE_SPEED = 26, -- a sprint (32) still outruns him; stop + break sight to lose him
-		RUN_DETECT_SPEED = 32, -- horizontal speed above this = "running" (walk 24 < 28 < sprint 32)
+		RUN_DETECT_SPEED = 40, -- horizontal speed above this = "running" (walk 24 < 28 < sprint 32)
 		SIGHT_RANGE = 70,
 		DETECT_RADIUS = 22, -- a RUNNER this close is flagged even without line of sight
 		SIGHT_INTERVAL = 0.25,

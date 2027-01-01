@@ -56,7 +56,7 @@ ModifierConfig.LIST = {
 	Frenzy = {
 		name = "Frenzy",
 		icon = "rbxassetid://139763262026608", -- card sprite
-		description = "Everyone moves almost twice as fast. Zesty Bars give an extra burst of speed.",
+		description = "Everyone moves almost twice as fast.",
 		type = "Regular",
 		bonusPct = 10,
 		SPEED = 1.9, -- player AND NPC speed multiplier
@@ -85,13 +85,13 @@ ModifierConfig.LIST = {
 	PresidentialTortoise = {
 		name = "Presidential Tortoise",
 		icon = "rbxassetid://126737004388827", -- card sprite
-		description = "Everyone crawls — but you speed up with each notebook. A presidential turtle follows you the whole run. Don't let it touch you.",
+		description = "Everyone crawls but you speed up with each notebook. A presidential turtle follows you the whole run. Don't let it touch you.",
 		type = "Regular",
 		bonusPct = 14,
 		NPC_SPEED = 0.2, -- every NPC's speed multiplier
 		PLAYER_SPEED = 0.2, -- player speed at the start of the run...
 		PLAYER_NOTEBOOK_MULT = 1.4, -- ...multiplied by this per notebook (0.2 * 1.4^n)
-		TURTLE_SPEED = 2, -- turtle WalkSpeed = TURTLE_SPEED * TURTLE_NOTEBOOK_MULT^n
+		TURTLE_SPEED = 5, -- turtle WalkSpeed = TURTLE_SPEED * TURTLE_NOTEBOOK_MULT^n
 		TURTLE_NOTEBOOK_MULT = 1.2,
 		TURTLE_CATCH_DISTANCE = 3, -- studs: touching you ends the run
 		TURTLE_REPATH = 0.5, -- seconds between re-aims at the player
@@ -99,14 +99,14 @@ ModifierConfig.LIST = {
 	ColorInversion = {
 		name = "Color Inversion",
 		icon = "rbxassetid://88719752627345", -- card sprite
-		description = "The colors of the world are inverted.",
+		description = "The worlds color is Inverted",
 		type = "Regular",
 		bonusPct = 1,
 	},
 	SeeMoon = {
 		name = "See Moon",
 		icon = "rbxassetid://119693730899742", -- card sprite
-		description = "The whole world is mirrored left to right.",
+		description = "someone tell this crazy priest to stop speeding up the universe",
 		type = "Regular",
 		bonusPct = 9,
 	},
@@ -116,16 +116,16 @@ ModifierConfig.LIST = {
 		description = "After your first notebook, an inverted copy of you retraces your steps a few seconds behind. Touching it scrambles your controls.",
 		type = "Regular",
 		bonusPct = 8,
-		DELAY = 4, -- seconds the clone trails behind you
+		DELAY = 7, -- seconds the clone trails behind you
 		HIT_DISTANCE = 3, -- studs: closer than this = it caught you
 		INVERT_SECONDS = 10, -- movement is inverted this long after a hit
-		RESPAWN_SECONDS = 5, -- the clone comes back this long after a hit
+		RESPAWN_SECONDS = 9, -- the clone comes back this long after a hit
 		-- your doppelganger model: the first of these names found in
 		-- BaldiAssets.Modifiers.StillYou or in Workspace (the server moves it out of
 		-- Workspace at start). None = an inverted copy of your own character.
 		-- Its own Animations folder (Idle / Walk / Run) is used if it has one; else,
 		-- if it's the same rig type as you, it replays your animations.
-		MODEL_NAMES = { "Doppelganger", "Doppleganger" },
+		MODEL_NAMES = { "DopplegangerModel", "Doppelganger", "Doppleganger" },
 		INVERT_MODEL = false, -- true: also invert your model's colours
 		NEGATIVE_OUTLINE = false, -- true: inverted outline on the clone, drawn through walls too
 		-- the clone is drawn in a masked ViewportFrame (needs Modifiers.StillYou.MaskCube,
@@ -160,7 +160,7 @@ ModifierConfig.LIST = {
 	Randomizer = {
 		name = "Randomizer",
 		icon = "rbxassetid://121188785689518", -- card sprite
-		description = "Rolls 1 to 66 random modifiers. You find out which when the run starts.",
+		description = "Adds random modifiers that can stack up.",
 		type = "Regular",
 		bonusPct = 0, -- the rolled modifiers carry their own bonus
 		stackable = true, -- the panel shows a 1..RANDOMIZER_MAX stepper
@@ -168,7 +168,7 @@ ModifierConfig.LIST = {
 	FireDrill = {
 		name = "Fire Drill",
 		icon = "rbxassetid://137350618095270", -- card sprite
-		description = "You have 3 minutes to escape. Alarms, red lights, shaking halls.",
+		description = "You have 3 minutes to escape.",
 		type = "Regular",
 		bonusPct = 16,
 		SECONDS = 180, -- the run's time limit; 0:00 = you lose
@@ -180,7 +180,7 @@ ModifierConfig.LIST = {
 	SummerClasses = {
 		name = "Summer Classes",
 		icon = "rbxassetid://118226186138106", -- card sprite
-		description = "After the last notebook, extra notebooks keep appearing until you escape. Each one is worth extra Curriculums — and makes the school angrier.",
+		description = "After the last notebook, extra notebooks keep appearing until you escape. Each one adds up to your curriculum boost and makes everyone more madder",
 		type = "Regular",
 		bonusPct = 0,
 		EXTRAS = 3, -- extra notebooks kept on the map after the last one

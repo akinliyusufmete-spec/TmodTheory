@@ -931,7 +931,8 @@ function ChatReviveAI.init(ctx, opts)
 		glow.Parent = base.root
 	end
 
-	-- his face: the Decal called "face" (else any Decal on his Head)
+	-- his face: the Decal called "face", else any Decal on a part called Face
+	-- or Head
 	local function findFace()
 		local onHead = nil
 		for _, d in ipairs(model:GetDescendants()) do
@@ -939,7 +940,10 @@ function ChatReviveAI.init(ctx, opts)
 				if d.Name:lower() == "face" then
 					return d
 				end
-				if d.Parent and d.Parent.Name == "Head" then
+				local holder = d.Parent and d.Parent.Name
+				if holder == "Face" then
+					onHead = d -- a separate face part beats a decal on the head
+				elseif holder == "Head" then
 					onHead = onHead or d
 				end
 			end
