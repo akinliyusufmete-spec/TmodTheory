@@ -51,6 +51,7 @@
 ]]
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -150,6 +151,9 @@ function ModifierService.init(ctx)
 	end
 
 	function self.isUnlocked(player)
+		if ModifierConfig.UNLOCK_IN_STUDIO and RunService:IsStudio() then
+			return true -- so the panel can be playtested without a win or the badge
+		end
 		local profiles = ctx.profiles
 		if profiles and (profiles.get(player).wins or 0) > 0 then
 			return true
