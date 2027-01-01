@@ -725,6 +725,7 @@ GameConfig.NPC = {
 		-- SIGHT_RANGE instead.
 		OMNISCIENT = true, -- true = old always-knows-where-you-are behaviour
 		DASH_SPEED = 25, -- how fast each dash moves him while chasing
+		DASH_ANIM_DELAY = 0.1, -- lines his Dash animation's DashAttack marker up with the moment players see him move
 		SIGHT_RANGE = 90, -- studs, calm (grows to SIGHT_RANGE_ENRAGED with heat)
 		SIGHT_RANGE_ENRAGED = 1000, -- sight range at full heat
 		SIGHT_INTERVAL = 0.25, -- how often he re-picks the nearest target
@@ -733,7 +734,14 @@ GameConfig.NPC = {
 		CATCH_DISTANCE = 4,
 
 		-- ----- aggravated: once a BSODA stun wears off -----
-		AGGRAVATED_FACE = "", -- Image id his face Decal switches to ("" = keep his normal face)
+		-- his face switches to one of these, picked at random after each stun (a bigger
+		-- Chance = picked more often). Use the Image id, not the Decal id. His normal
+		-- face is the one on the rig.
+		AGGRAVATED_FACES = {
+			{ Id = "rbxassetid://93652759912747", Chance = 80 }, -- ChatReviveFace_Aggro (decal 96482726588560)
+			{ Id = "rbxassetid://91092171784903", Chance = 10 }, -- ChatReviveFace_Aggro2 (decal 123495629212078)
+			{ Id = "rbxassetid://104774817088447", Chance = 10 }, -- ChatReviveFace_Aggro3 (decal 107812241620950)
+		},
 		AGGRAVATED_DASH_MULT = 1.4, -- how much faster he dashes while aggravated
 		AGGRAVATED_SECONDS = 0, -- how long it lasts; 0 = for the rest of the run
 

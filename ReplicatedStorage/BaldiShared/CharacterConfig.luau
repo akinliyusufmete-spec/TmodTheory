@@ -58,6 +58,8 @@
 	                                      animation instead of fading it out
 	                      Cycle = true    the AI restarts it each beat (ChatRevive's Dash:
 	                                      once per slap) instead of it playing on its own
+	                      Freeze = true   stays on the animation's last frame (on Walk: only
+	                                      that frame is used, as a standing pose)
 
 	  WalkAnimSpeed     studs/second at which Walk plays at normal speed; faster movement
 	                    speeds it up, slower movement slows it down
@@ -106,14 +108,14 @@ CharacterConfig.Characters = {
 		TextEffect = { interval = 0.025, anim = false, shake = { true, loop = true, maxOffset = 0.025, maxRot = 3, freq = 20 } },
 		Animations = {
 			Idle = "",
-			-- one animation for all his movement
-			Walk = "rbxassetid://120653382731254",
-			Chase = "rbxassetid://120653382731254",
+			-- between dashes he stands in the last pose of his dash
+			Walk = { Id = "rbxassetid://113458236913845", Freeze = true },
+			Chase = false,
 			-- his Baldi slap: plays once per slap, and he dashes on its
-			-- "DashAttack" event marker (GameConfig.NPC.CHATREVIVE)
-			Dash = { Id = "rbxassetid://120653382731254", Cycle = true },
+			-- "DashAttack" event marker (DASH_ANIM_DELAY in GameConfig.NPC.CHATREVIVE)
+			Dash = { Id = "rbxassetid://113458236913845", Cycle = true, Freeze = true },
 			-- loops while a BSODA has him; blank = the rig's Animations.Stunned
-			Stunned = { Id = "", Loop = true },
+			Stunned = { Id = "rbxassetid://88026136736336", Loop = true },
 		},
 		Sounds = { Chase = "" }, -- the slap (blank = AssetConfig.SOUNDS.chase)
 	},

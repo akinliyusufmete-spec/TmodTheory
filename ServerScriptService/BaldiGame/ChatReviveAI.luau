@@ -38,7 +38,7 @@
 	SPHERE_RADIUS under AgentRadius.
 
 	BSODA: his Stunned animation loops while the spray has him. When it lets
-	go he is aggravated: his face Decal switches to AGGRAVATED_FACE and he
+	go he is aggravated: his face switches to one of AGGRAVATED_FACES and he
 	dashes AGGRAVATED_DASH_MULT times faster, for AGGRAVATED_SECONDS (0 = the
 	rest of the run).
 
@@ -701,6 +701,21 @@ function ChatReviveAI.init(ctx, opts)
 		end
 	end
 
+	-- the slap animation. Players see him move a moment after the server moves
+	-- him (his position is smoothed), but see the animation at once, so it
+	-- starts DASH_ANIM_DELAY late: its DashAttack marker then lands on the
+	-- moment they see him go.
+	local function startSlap()
+		if cantDash() then
+			return -- stunned or parked in between
+		end
+		brain.acting = true
+		base:playAction(DASH_ACTION)
+		brain.cycle += 1
+		model:SetAttribute("ActionRate", 1)
+		model:SetAttribute("ActionCycle", brain.cycle)
+	end
+
 	-- wind up, dash dir * length at speed, stop dead. Returns
 	-- "done" / "stalled" / "timeout" / "stunned" / "abort"
 	local function runDash(dir, length, jump, speed)
@@ -719,6 +734,7 @@ function ChatReviveAI.init(ctx, opts)
 			end
 		end
 		model:SetAttribute("Telegraph", false)
+		task.delay(cfg.DASH_ANIM_DELAY or 0.1, startSlap)
 
 		local root = base.root
 		local start = root.Position
@@ -771,13 +787,8 @@ function ChatReviveAI.init(ctx, opts)
 		return result
 	end
 
-	-- slap animation + sound on every dash
+	-- slap sound on every dash (runDash starts the animation: startSlap)
 	self.DashStarted:Connect(function()
-		brain.acting = true
-		base:playAction(DASH_ACTION)
-		brain.cycle += 1
-		model:SetAttribute("ActionRate", 1)
-		model:SetAttribute("ActionCycle", brain.cycle)
 		playSlap()
 	end)
 
@@ -963,13 +974,30 @@ function ChatReviveAI.init(ctx, opts)
 		end
 	end
 
+	-- one of AGGRAVATED_FACES, picked by Chance
+	local function pickAngryFace()
+		local faces = cfg.AGGRAVATED_FACES or {}
+		local total = 0
+		for _, entry in ipairs(faces) do
+			total += entry.Chance or 1
+		end
+		local roll = math.random() * total
+		for _, entry in ipairs(faces) do
+			roll -= entry.Chance or 1
+			if roll <= 0 then
+				return entry.Id
+			end
+		end
+		return nil
+	end
+
 	-- the BSODA stun just ended
 	function self.aggravate()
 		aggravatedCount += 1
 		local count = aggravatedCount
 		self.aggravated = true
 		model:SetAttribute("Aggravated", true)
-		local angryFace = cfg.AGGRAVATED_FACE
+		local angryFace = pickAngryFace()
 		if face and angryFace and angryFace ~= "" then
 			face.Texture = angryFace
 		end

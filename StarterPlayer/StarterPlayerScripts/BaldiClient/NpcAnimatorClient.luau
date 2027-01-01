@@ -42,6 +42,7 @@ local DEFAULT_CHASE_SPEED = 28 -- when the rig has no ChaseAnimSpeed attribute
 local WALK_RATE_MIN = 0.3 -- Walk playback speed limits (x normal)
 local WALK_RATE_MAX = 4
 local ACTION_FADE = 0.15
+local LAST_FRAME = 0.02 -- a Freeze animation rests this many seconds before its end
 
 -- Standard R6 swing joints and direction sign.
 local SWING_JOINTS = {
@@ -88,7 +89,12 @@ local function runTrackLoop(model, humanoid, loader, state)
 				local name = available(wanted)
 				if name then
 					local track = loader:switch(name, 0.2)
-					if track and name == "Walk" then
+					if track and loader:action(name).Freeze then
+						if track.Length > 0 then -- a standing pose: only its last frame
+							track:AdjustSpeed(0)
+							track.TimePosition = track.Length - LAST_FRAME
+						end
+					elseif track and name == "Walk" then
 						-- steps keep pace with the ground covered
 						local rate = wanted == "Idle" and 1
 							or math.clamp(speed / walkReference, WALK_RATE_MIN, WALK_RATE_MAX)
@@ -138,7 +144,23 @@ local function runActions(model, loader, state)
 		local markerLoop = settings.LoopStart ~= nil or settings.LoopEnd ~= nil
 		-- a marker loop keeps the track looping while held, so it can't run out
 		-- and stop at its end (a LoopEnd marker often sits on the last frame)
-		track.Looped = settings.Loop == true or markerLoop
+		track.Looped = settings.Loop == true or markerLoop or settings.Freeze == true
+
+		if settings.Freeze then
+			-- rest on the last frame until the action ends or is restarted
+			local function freeze()
+				if entry.holding and track.Length > 0 then
+					track:AdjustSpeed(0)
+					track.TimePosition = track.Length - LAST_FRAME
+				end
+			end
+			table.insert(entry.connections, RunService.Heartbeat:Connect(function()
+				if track.IsPlaying and track.TimePosition >= track.Length - LAST_FRAME * 2.5 then
+					freeze()
+				end
+			end))
+			table.insert(entry.connections, track.DidLoop:Connect(freeze)) -- a slow frame ran past the end
+		end
 
 		if settings.LoopStart then
 			table.insert(entry.connections, track:GetMarkerReachedSignal(settings.LoopStart):Connect(function()
