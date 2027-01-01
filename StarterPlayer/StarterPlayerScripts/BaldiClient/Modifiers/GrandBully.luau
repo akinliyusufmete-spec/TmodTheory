@@ -96,6 +96,12 @@ local function punch(env)
 	if not humanoid or humanoid.Health <= 0 then
 		return
 	end
+	-- with an item in hand the click uses the item; punch with empty hands
+	local itemUse = env.ctx.controllers and env.ctx.controllers.ItemUseClient
+	local held = itemUse and itemUse.heldTool and itemUse.heldTool()
+	if held and not held:GetAttribute("HoldOnly") then
+		return
+	end
 	lastPunch = now
 
 	pcall(playAnimation, env, character)

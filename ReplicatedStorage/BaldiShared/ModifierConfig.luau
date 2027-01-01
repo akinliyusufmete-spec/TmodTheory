@@ -120,6 +120,13 @@ ModifierConfig.LIST = {
 		HIT_DISTANCE = 3, -- studs: closer than this = it caught you
 		INVERT_SECONDS = 10, -- movement is inverted this long after a hit
 		RESPAWN_SECONDS = 5, -- the clone comes back this long after a hit
+		-- your doppelganger model: the first of these names found in
+		-- BaldiAssets.Modifiers.StillYou or in Workspace (the server moves it out of
+		-- Workspace at start). None = an inverted copy of your own character.
+		-- Its own Animations folder (Idle / Walk / Run) is used if it has one; else,
+		-- if it's the same rig type as you, it replays your animations.
+		MODEL_NAMES = { "Doppelganger", "Doppleganger" },
+		INVERT_MODEL = false, -- true: also invert your model's colours
 		NEGATIVE_OUTLINE = false, -- true: inverted outline on the clone, drawn through walls too
 		-- the clone is drawn in a masked ViewportFrame (needs Modifiers.StillYou.MaskCube,
 		-- see MODIFIER_ASSETS.md); false, or no MaskCube: it stands in workspace instead

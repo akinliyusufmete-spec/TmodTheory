@@ -4,16 +4,18 @@
 	Run items are Tools in Roblox's backpack (server: HeldItems/ItemEconomy).
 	  - Hold one from the hotbar (number keys, click/tap its slot, gamepad
 	    bumpers), Roblox's own backpack UI.
-	  - While holding an item: click / tap (the Tool's Activated) or press Q
-	    (the SWAP bind, or mobile SWAP / gamepad Y) fires UseItem with the held
-	    Tool and the camera look direction (only BSODA needs the direction).
+	  - While holding an item: click / tap / gamepad R2 (the Tool's Activated),
+	    or the on-screen USE button on touch, fires UseItem with the held Tool
+	    and the camera look direction (only BSODA needs the direction). A click
+	    on something clickable in the world (a pickup) is that click only.
+	  - Collected notebooks (HoldOnly) just play their "show" motion.
+	  - E and Q no longer touch items; they are pickup prompt / minigame keys.
 	  - InventoryChanged lists every carried item id; `slots` mirrors it and
 	    has(itemId) answers "am I carrying one?" (the scissors buttons).
 
 	The old two-square HUD bar is hidden: the hotbar replaces it.
 
-	Q is also a minigame key (chain tug, gum, sequence lock, notebook): while
-	one is open the press belongs to it, not the item.
+	While a minigame is open, clicks belong to it, not the item.
 ]]
 
 local Players = game:GetService("Players")
@@ -77,7 +79,7 @@ function ItemUseClient.init(ctx)
 	end)
 
 	local function minigameOpen()
-		for _, name in ipairs({ "SilverMinigame", "ChainMinigame", "NotebookMinigame", "SequenceMinigame", "BeansGumClient" }) do
+		for _, name in ipairs({ "SilverMinigame", "ChainMinigame", "NotebookMinigame", "SequenceMinigame", "MathMinigame", "MemoryMinigame", "BeansGumClient" }) do
 			local controller = ctx.controllers[name]
 			if controller and controller.active then
 				return true
@@ -98,10 +100,12 @@ function ItemUseClient.init(ctx)
 			return
 		end
 		lastUse = os.clock()
-		local camera = workspace.CurrentCamera
-		local direction = camera and camera.CFrame.LookVector or Vector3.new(0, 0, -1)
-		ctx.remotes.UseItem:FireServer(direction, tool)
-		sounds.play("use")
+		if not tool:GetAttribute("HoldOnly") then
+			local camera = workspace.CurrentCamera
+			local direction = camera and camera.CFrame.LookVector or Vector3.new(0, 0, -1)
+			ctx.remotes.UseItem:FireServer(direction, tool)
+			sounds.play("use")
+		end
 		local itemId = tool:GetAttribute("ItemId")
 		for _, callback in ipairs(usedCallbacks) do
 			task.spawn(callback, itemId)
@@ -109,23 +113,60 @@ function ItemUseClient.init(ctx)
 	end
 	self.useHeld = useHeld
 
-	-- click / tap while holding
-	local wired = setmetatable({}, { __mode = "k" }) -- each Tool wired once, however often it's re-held
-	local function watchCharacter(character)
-		character.ChildAdded:Connect(function(child)
-			if child:IsA("Tool") and child:GetAttribute("ItemId") and not wired[child] then
-				wired[child] = true
-				child.Activated:Connect(useHeld)
+	-- is the click on a pickup (or anything else with a ClickDetector in reach)?
+	local mouse = player:GetMouse()
+	local function clickingWorldObject()
+		local target = mouse.Target
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		while target and target ~= workspace do
+			local detector = target:FindFirstChildOfClass("ClickDetector")
+			if detector then
+				return root ~= nil and (mouse.Hit.Position - root.Position).Magnitude <= detector.MaxActivationDistance
 			end
-		end)
+			target = target.Parent
+		end
+		return false
+	end
+
+	-- click / tap while holding: listen only while the Tool is in your hand
+	local activated = {} -- [Tool] = connection
+	local function unhold(tool)
+		if activated[tool] then
+			activated[tool]:Disconnect()
+			activated[tool] = nil
+		end
+	end
+	local function hold(tool)
+		if tool:IsA("Tool") and tool:GetAttribute("ItemId") then
+			unhold(tool)
+			activated[tool] = tool.Activated:Connect(function()
+				if not clickingWorldObject() then
+					useHeld()
+				end
+			end)
+		end
+	end
+	local function watchCharacter(character)
+		character.ChildAdded:Connect(hold)
+		character.ChildRemoved:Connect(unhold)
+		for _, child in ipairs(character:GetChildren()) do
+			hold(child)
+		end
 	end
 	if player.Character then
 		watchCharacter(player.Character)
 	end
 	player.CharacterAdded:Connect(watchCharacter)
 
-	-- Q (SWAP) while holding
-	ctx.controllers.InputHandler.onSwap(useHeld)
+	-- touch: the USE button uses the held item too; SWAP has nothing to swap
+	local mobile = hud.mobile or {}
+	if mobile.useButton then
+		mobile.useButton.Activated:Connect(useHeld)
+	end
+	if mobile.swapButton then
+		mobile.swapButton.Visible = false
+	end
 
 	return self
 end

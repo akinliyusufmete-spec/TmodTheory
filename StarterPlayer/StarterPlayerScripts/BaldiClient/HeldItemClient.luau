@@ -10,6 +10,7 @@
 	      eat    Zesty: lifted to your mouth
 	      drop   Alarm: lowered to the floor
 	      snip   Scissors: a quick snip
+	      show   Notebooks: brought up in front of you for a look
 	  - the held Tool's own model (what other players see in your hand) is
 	    hidden locally while you're in first person
 
@@ -46,6 +47,13 @@ local USE_MOTIONS = {
 		duration = 0.4,
 		pose = function(t)
 			return CFrame.new(-0.2 * t, -1.4 * t * t, -0.3 * t) * CFrame.Angles(math.rad(-40) * t, 0, 0)
+		end,
+	},
+	show = {
+		duration = 1.1,
+		pose = function(t)
+			local p = math.clamp(math.sin(math.pi * t) * 1.8, 0, 1) -- up, hold, down
+			return CFrame.new(-0.75 * p, 0.6 * p, 0.1 * p) * CFrame.Angles(math.rad(6) * p, math.rad(16) * p, 0)
 		end,
 	},
 	snip = {
@@ -93,11 +101,12 @@ function HeldItemClient.init(ctx)
 		return cosmetics and cosmetics.getEquippedId(itemId) or ""
 	end
 
-	local function lookOf(itemId)
+	-- tint: the collected notebook's own cover color
+	local function lookOf(itemId, tint)
 		if not cosmetics then
-			return {}
+			return { color = tint }
 		end
-		return { color = cosmetics.getColor(itemId), image = cosmetics.getImage(itemId) }
+		return { color = tint or cosmetics.getColor(itemId), image = cosmetics.getImage(itemId) }
 	end
 
 	-- a simple hand + forearm gripping the item, in the item's (unscaled) space
@@ -129,8 +138,8 @@ function HeldItemClient.init(ctx)
 		armPart("ViewForearm", Vector3.new(0.4, 0.4, 1.4), CFrame.new(0.32, -0.42, 0.95) * CFrame.Angles(math.rad(12), math.rad(-8), 0))
 	end
 
-	local function buildViewmodel(itemId)
-		local model = HeldItemModels.build(itemId, lookOf(itemId))
+	local function buildViewmodel(itemId, tint)
+		local model = HeldItemModels.build(itemId, lookOf(itemId, tint))
 		model.Name = "HeldItemViewmodel"
 		if cfg.SHOW_ARM ~= false then
 			addArm(model)
@@ -207,7 +216,8 @@ function HeldItemClient.init(ctx)
 		local heldTool = itemUse and itemUse.heldTool() or nil
 		local wanted = heldTool and heldTool:GetAttribute("ItemId")
 		local desired = alive and wanted or nil
-		local desiredSkin = desired and skinOf(desired) or nil
+		local tint = heldTool and heldTool:GetAttribute("LookColor") or nil
+		local desiredSkin = desired and (skinOf(desired) .. (tint and tint:ToHex() or "")) or nil
 		local firstPerson = alive and isFirstPerson(camera, character)
 
 		hideOwnCopy(heldTool, firstPerson)
@@ -234,7 +244,7 @@ function HeldItemClient.init(ctx)
 					shown = nil
 				end
 				if desired then
-					shown = { itemId = desired, skin = desiredSkin, model = buildViewmodel(desired) }
+					shown = { itemId = desired, skin = desiredSkin, model = buildViewmodel(desired, tint) }
 					raise = 0
 				end
 			end

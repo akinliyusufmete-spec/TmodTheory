@@ -3,7 +3,7 @@
 
 	Server-authoritative inventory + currency:
 	  - Items are Tools in Roblox's backpack (HeldItems makes them). Hold one
-	    from the hotbar, then click / tap or press Q to use it. MAX_ITEMS caps
+	    from the hotbar, then click / tap to use it. MAX_ITEMS caps
 	    the backpack, ITEMS[id].maxCarry caps one kind (one BSODA, one Zesty).
 	  - Nickels: currency, picked up by walking over them (or a prompt when
 	    PICKUP_PROMPT.NICKELS_WALKOVER = false), dropped by ChatRevive where a
@@ -603,7 +603,7 @@ function ItemEconomy.init(ctx)
 
 	-- ===================== remote handlers =====================
 
-	-- The client sends the Tool it is holding (click / tap / Q) plus its
+	-- The client sends the Tool it is holding (click / tap) plus its
 	-- camera look direction (only BSODA needs it). Only the Tool in the
 	-- player's hand counts.
 	ctx.remotes.UseItem.OnServerEvent:Connect(function(player, direction, tool)
@@ -669,7 +669,7 @@ function ItemEconomy.init(ctx)
 			local manager = ctx.manager
 			for _, player in ipairs(Players:GetPlayers()) do
 				local inRound = manager and manager.isRoundActive() and manager.isParticipant(player)
-				if not inRound and #heldItems.tools(player) > 0 then
+				if not inRound and heldItems.hasAny(player) then
 					heldItems.clear(player)
 					syncInventory(player)
 				end

@@ -166,8 +166,12 @@ function NotebookSpawner.init(ctx)
 		if not active[notebook] then
 			return
 		end
+		local color = active[notebook].color
 		active[notebook] = nil
 		notebook:Destroy()
+		if ctx.heldItems then
+			ctx.heldItems.addNotebook(player, color) -- into their hotbar, to hold
+		end
 		ctx.manager.onNotebookCollected(player)
 	end
 
@@ -515,6 +519,7 @@ function NotebookSpawner.init(ctx)
 		notebook.Parent = ctx.map.notebooksFolder
 		active[notebook] = {
 			kind = nbType.minigame, -- "timing" | "math" | "memory" | "sequence"
+			color = nbType.color,
 			node = node, -- the spawn node it occupies (free again once collected)
 			extra = isExtra == true,
 		}

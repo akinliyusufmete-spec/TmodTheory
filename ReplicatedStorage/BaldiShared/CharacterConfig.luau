@@ -46,6 +46,7 @@
 	                    Walk plays faster or slower with the character's speed (WalkAnimSpeed).
 	                    Leave one out (or "") to use the rig's own Animations folder entry;
 	                    false = skip the rig's entry too (no Chase: Walk covers the chase).
+	                    Stunned loops while a BSODA is pushing the character (any character).
 	                    Any other name is an action the AI plays (LP's Rulebreak, Silver's
 	                    Caught, Frosty's TrapSetup) or a voiceline emote (Taunt = "rbxassetid://...").
 	                    An action can be a table instead of a plain id:
@@ -111,6 +112,8 @@ CharacterConfig.Characters = {
 			-- his Baldi slap: plays once per slap, and he dashes on its
 			-- "DashAttack" event marker (GameConfig.NPC.CHATREVIVE)
 			Dash = { Id = "rbxassetid://120653382731254", Cycle = true },
+			-- loops while a BSODA has him; blank = the rig's Animations.Stunned
+			Stunned = { Id = "", Loop = true },
 		},
 		Sounds = { Chase = "" }, -- the slap (blank = AssetConfig.SOUNDS.chase)
 	},

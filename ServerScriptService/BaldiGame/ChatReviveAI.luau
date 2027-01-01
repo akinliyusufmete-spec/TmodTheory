@@ -37,6 +37,11 @@
 	Pathfinding AgentRadius a bit under half the corridor width, and
 	SPHERE_RADIUS under AgentRadius.
 
+	BSODA: his Stunned animation loops while the spray has him. When it lets
+	go he is aggravated: his face Decal switches to AGGRAVATED_FACE and he
+	dashes AGGRAVATED_DASH_MULT times faster, for AGGRAVATED_SECONDS (0 = the
+	rest of the run).
+
 	Custom rig: ReplicatedStorage/BaldiAssets/Npcs/ChatRevive
 	Slap sound: CharacterConfig.ChatRevive.Sounds.Chase, else
 	AssetConfig.SOUNDS.chase, else a built-in snap (SoundLoader)
@@ -80,6 +85,7 @@ function ChatReviveAI.init(ctx, opts)
 		ctx = ctx,
 		cfg = cfg,
 		enraged = false,
+		aggravated = false, -- a BSODA stun wore off (see aggravate)
 	}
 
 	local DASH_DISTANCE = cfg.DASH_DISTANCE or 16
@@ -668,6 +674,9 @@ function ChatReviveAI.init(ctx, opts)
 		if brain.state == "Chase" then
 			speed = (self.enraged and cfg.ENRAGED_DASH_SPEED) or DASH_SPEED
 		end
+		if self.aggravated then
+			speed *= cfg.AGGRAVATED_DASH_MULT or 1
+		end
 		if os.clock() < (base.slowUntil or 0) then
 			speed *= base.slowMultiplier or 1 -- Frosty's slow
 		end
@@ -922,8 +931,58 @@ function ChatReviveAI.init(ctx, opts)
 		glow.Parent = base.root
 	end
 
+	-- his face: the Decal called "face" (else any Decal on his Head)
+	local function findFace()
+		local onHead = nil
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("Decal") then
+				if d.Name:lower() == "face" then
+					return d
+				end
+				if d.Parent and d.Parent.Name == "Head" then
+					onHead = onHead or d
+				end
+			end
+		end
+		return onHead
+	end
+	local face = findFace()
+	local normalFace = face and face.Texture
+	local aggravatedCount = 0 -- a newer stun restarts the timer
+
+	local function calmDown()
+		aggravatedCount += 1
+		self.aggravated = false
+		model:SetAttribute("Aggravated", nil)
+		if face then
+			face.Texture = normalFace
+		end
+	end
+
+	-- the BSODA stun just ended
+	function self.aggravate()
+		aggravatedCount += 1
+		local count = aggravatedCount
+		self.aggravated = true
+		model:SetAttribute("Aggravated", true)
+		local angryFace = cfg.AGGRAVATED_FACE
+		if face and angryFace and angryFace ~= "" then
+			face.Texture = angryFace
+		end
+		local seconds = cfg.AGGRAVATED_SECONDS or 0
+		if seconds > 0 then
+			task.delay(seconds, function()
+				if aggravatedCount == count then
+					calmDown()
+				end
+			end)
+		end
+	end
+	base.onBsodaEnd = self.aggravate
+
 	function self.reset()
 		self.enraged = false
+		calmDown()
 		alertUntil = 0
 		cachedTarget = nil
 		committedUntil = 0

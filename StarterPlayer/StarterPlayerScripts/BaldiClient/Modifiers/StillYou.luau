@@ -4,13 +4,19 @@
 	"It's still you." — fully client-side. While active, every frame records
 	the local character's HumanoidRootPart CFrame and its playing animation
 	tracks into a short history (DELAY + 1 seconds). After the first notebook
-	an inverted-colour copy of the character replays that history DELAY
+	the doppelganger (your model, see MODEL_NAMES in ModifierConfig; without
+	one, an inverted-colour copy of the character) replays that history DELAY
 	seconds behind you. Walking into it (HIT_DISTANCE) despawns it, inverts
 	your movement for INVERT_SECONDS and brings it back RESPAWN_SECONDS later
 	(still DELAY behind: it just resumes replaying the history).
 
+	Your doppelganger model keeps its own colours (INVERT_MODEL = false), is
+	lined up so its feet are where yours were, and animates with its own
+	Animations folder (Idle / Walk / Run), or replays your animations if it's
+	the same rig type (R6 / R15) as you.
+
 	The clone:
-	  - a Clone() of the live character, named StillYouClone, on this client
+	  - a Clone() of that model or the live character, named StillYouClone, on this client
 	    only (nothing replicates). Where it lives:
 	      * normally inside BaldiClient.MaskedView: a full-screen
 	        ViewportFrame lined up with the world camera, lit by its own
@@ -197,7 +203,7 @@ end
 -- the clone is inverted unless it sits in the ViewportFrame while the world
 -- itself is inverted (see the header). Re-checked every frame.
 local function updateInversion(clone)
-	local want = not (clone.view and worldInverted())
+	local want = clone.invertible and not (clone.view and worldInverted())
 	if want and not clone.uninvert then
 		clone.uninvert = ColorInverter.bind(clone.model)
 	elseif not want and clone.uninvert then
@@ -238,24 +244,106 @@ local function strip(model, root)
 	end
 end
 
+-- the player's own doppelganger model, or nil. Looked up quietly: having none
+-- is fine (the clone is then a copy of the character).
+local function doppelganger(env)
+	local folder = env.assets.folder("StillYou")
+	for _, name in ipairs(env.def.MODEL_NAMES or {}) do
+		local model = (folder and folder:FindFirstChild(name)) or workspace:FindFirstChild(name)
+		if model and model:IsA("Model") and model:FindFirstChildWhichIsA("BasePart", true) then
+			return model
+		end
+	end
+	return nil
+end
+
+-- how far below the root's centre the soles of a standing character are
+local function standingHeight(character, root, humanoid)
+	local height = humanoid.HipHeight + root.Size.Y / 2
+	if humanoid.RigType == Enum.HumanoidRigType.R6 then
+		local leg = character:FindFirstChild("Left Leg") or character:FindFirstChild("Right Leg")
+		height += leg and leg.Size.Y or 2
+	end
+	return height
+end
+
+-- same for any model, measured: its lowest visible point under the root
+local function measuredHeight(model, root)
+	local lowest = 0
+	for _, part in ipairs(model:GetDescendants()) do
+		if part:IsA("BasePart") and part.Transparency < 1 then
+			local cf = root.CFrame:ToObjectSpace(part.CFrame)
+			local half = part.Size / 2
+			local reach = math.abs(cf.RightVector.Y) * half.X
+				+ math.abs(cf.UpVector.Y) * half.Y
+				+ math.abs(cf.LookVector.Y) * half.Z
+			lowest = math.min(lowest, cf.Position.Y - reach)
+		end
+	end
+	return -lowest
+end
+
+-- the model's own Idle / Walk / Run animations, looping, or nil if it has none
+local function ownTracks(model, animator)
+	local folder = model:FindFirstChild("Animations", true)
+	if not folder then
+		return nil
+	end
+	local tracks = {}
+	for _, name in ipairs({ "Idle", "Walk", "Run" }) do
+		local animation = folder:FindFirstChild(name)
+		if animation and animation:IsA("Animation") and animation.AnimationId ~= "" then
+			local ok, track = pcall(function()
+				return animator:LoadAnimation(animation)
+			end)
+			if ok and track then
+				track.Looped = true
+				tracks[name] = track
+			end
+		end
+	end
+	return next(tracks) and tracks or nil
+end
+
 local function buildClone(character, env)
 	local def = env.def
-	local wasArchivable = character.Archivable
-	character.Archivable = true
+	local template = doppelganger(env)
+	local source = template or character
+	local wasArchivable = source.Archivable
+	source.Archivable = true
 	local ok, model = pcall(function()
-		return character:Clone()
+		return source:Clone()
 	end)
-	character.Archivable = wasArchivable
+	source.Archivable = wasArchivable
 	if not ok or not model then
 		return nil
 	end
 
 	local root = model:FindFirstChild("HumanoidRootPart")
+	if template and not (root and root:IsA("BasePart")) then
+		root = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+	end
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
-	if not root or not root:IsA("BasePart") or not humanoid then
+	if not root or not root:IsA("BasePart") or not (humanoid or template) then
 		model:Destroy()
 		return nil
 	end
+
+	-- stand it where you stood, whatever its size
+	local rootOffset = CFrame.new()
+	local liveRoot = character:FindFirstChild("HumanoidRootPart")
+	local liveHumanoid = character:FindFirstChildOfClass("Humanoid")
+	if template and liveRoot and liveHumanoid then
+		rootOffset = CFrame.new(0, measuredHeight(model, root) - standingHeight(character, liveRoot, liveHumanoid), 0)
+	end
+	-- your animations only fit the same kind of rig
+	local canReplay = not template
+		or (
+			humanoid ~= nil
+			and liveHumanoid ~= nil
+			and humanoid.RigType == liveHumanoid.RigType
+			and model:FindFirstChild(humanoid.RigType == Enum.HumanoidRigType.R6 and "Torso" or "UpperTorso") ~= nil
+		)
 
 	strip(model, root)
 	if def.NEGATIVE_OUTLINE then
@@ -263,34 +351,41 @@ local function buildClone(character, env)
 	end
 
 	-- keep the Humanoid for clothing + Animator, but make it inert
-	pcall(function()
-		humanoid.EvaluateStateMachine = false
-	end)
-	humanoid.BreakJointsOnDeath = false
-	humanoid.RequiresNeck = false
-	humanoid:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
-	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	if humanoid then
+		pcall(function()
+			humanoid.EvaluateStateMachine = false
+		end)
+		humanoid.BreakJointsOnDeath = false
+		humanoid.RequiresNeck = false
+		humanoid:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
+		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	end
 
-	local animator = humanoid:FindFirstChildOfClass("Animator")
+	local animatorOwner = humanoid or model:FindFirstChildOfClass("AnimationController")
+	if not animatorOwner then
+		animatorOwner = Instance.new("AnimationController")
+		animatorOwner.Parent = model
+	end
+	local animator = animatorOwner:FindFirstChildOfClass("Animator")
 	if not animator then
 		animator = Instance.new("Animator")
-		animator.Parent = humanoid
+		animator.Parent = animatorOwner
 	end
 
 	model.Name = CLONE_NAME
 	model.PrimaryPart = root
 	-- where the model's pivot sits relative to the root, so PivotTo can
 	-- place the ROOT exactly on the recorded HumanoidRootPart CFrame
-	local pivotOffset = root.CFrame:ToObjectSpace(model:GetPivot())
+	local pivotOffset = rootOffset * root.CFrame:ToObjectSpace(model:GetPivot())
 
 	local view = nil
-	local template = maskTemplate(env)
-	if template then
+	local mask = maskTemplate(env)
+	if mask then
 		view = MaskedView.new({
 			playerGui = env.playerGui,
 			name = "StillYouView",
-			maskTemplate = template,
+			maskTemplate = mask,
 			ambient = def.VIEW_AMBIENT,
 			lightColor = def.VIEW_LIGHT_COLOR,
 			lightDirection = def.VIEW_LIGHT_DIRECTION,
@@ -315,6 +410,12 @@ local function buildClone(character, env)
 		view = view, -- MaskedView, or nil when the clone is in workspace
 		container = model.Parent,
 		uninvert = nil, -- set by updateInversion
+		invertible = template == nil or def.INVERT_MODEL == true,
+		canReplay = canReplay,
+		own = template and ownTracks(model, animator) or nil, -- { Idle, Walk, Run } tracks
+		ownState = nil, -- name of the one playing
+		lastCf = nil, -- where it was last frame, for its speed
+		speed = 0,
 		animator = animator,
 		pivotOffset = pivotOffset,
 		tracks = {}, -- [AnimationId] = AnimationTrack, or false if it failed to load
@@ -362,6 +463,34 @@ local function driveTracks(clone, frame, elapsed)
 		if track and not seen[id] and track.IsPlaying then
 			track:Stop(0.15)
 		end
+	end
+end
+
+-- your model's own animations: Idle / Walk / Run by how fast it's moving
+local RUN_SPEED = 28 -- between the player's walk (24) and sprint (32)
+local function driveOwnTracks(clone, cf, dt)
+	if clone.lastCf and dt > 0 then
+		local moved = cf.Position - clone.lastCf.Position
+		local speed = Vector3.new(moved.X, 0, moved.Z).Magnitude / dt
+		clone.speed += (math.min(speed, 100) - clone.speed) * math.min(1, dt * 10)
+	end
+	clone.lastCf = cf
+	local own = clone.own
+	local wanted = "Idle"
+	if clone.speed > RUN_SPEED and own.Run then
+		wanted = "Run"
+	elseif clone.speed > 1 then
+		wanted = own.Walk and "Walk" or "Run"
+	end
+	if wanted ~= clone.ownState then
+		local old = clone.ownState and own[clone.ownState]
+		if old then
+			old:Stop(0.2)
+		end
+		if own[wanted] then
+			own[wanted]:Play(0.2)
+		end
+		clone.ownState = wanted
 	end
 end
 
@@ -550,7 +679,7 @@ function StillYou.stop(_env)
 	table.clear(s.buffer)
 end
 
-function StillYou.step(env, _dt)
+function StillYou.step(env, dt)
 	local s = state
 	if not s then
 		return
@@ -605,7 +734,11 @@ function StillYou.step(env, _dt)
 	local clone = s.clone
 	updateInversion(clone)
 	clone.model:PivotTo(cf * clone.pivotOffset)
-	driveTracks(clone, frame, elapsed)
+	if clone.own then
+		driveOwnTracks(clone, cf, dt)
+	elseif clone.canReplay then
+		driveTracks(clone, frame, elapsed)
+	end
 
 	if root and humanoid.Health > 0 and (cf.Position - root.Position).Magnitude <= def.HIT_DISTANCE then
 		destroyClone(s)

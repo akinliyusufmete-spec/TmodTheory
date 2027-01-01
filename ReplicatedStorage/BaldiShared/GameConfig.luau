@@ -190,7 +190,7 @@ GameConfig.ITEM_SPAWNER = {
 
 -- ========== Held items (3D) ==========
 -- Items live in Roblox's backpack (the hotbar): press a number or click a
--- slot to hold that item, then click / tap or press Q to use it. A held item
+-- slot to hold that item, then click / tap to use it. A held item
 -- is a 3D model like an FPS gun or knife: in first person it sits at the
 -- bottom right of the screen (bobs while you walk, sways when you turn, and
 -- plays a motion when you use it); other players see it in your right hand.
@@ -206,7 +206,11 @@ GameConfig.ITEM_SPAWNER = {
 --   view           first-person spot vs the camera: {right, up, forward(-),
 --                  pitch, yaw, roll} (studs, degrees)
 --   grip           third-person offset in the hand: {x, y, z, rx, ry, rz}
---   use            motion when you use it: "spray" | "eat" | "drop" | "snip"
+--   use            motion when you use it: "spray" | "eat" | "drop" | "snip" | "show"
+--   holdOnly       true = just for holding: clicking plays the motion, nothing is used up
+--
+-- NOTEBOOK is your collected notebooks: one hotbar slot that counts up as you
+-- collect them. It doesn't take up any of MAX_ITEMS.
 --   modelRotation  {rx, ry, rz} fix-up turn for YOUR model if it's held the
 --                  wrong way round (degrees; placeholders don't need it)
 GameConfig.HELD_ITEMS = {
@@ -222,6 +226,7 @@ GameConfig.HELD_ITEMS = {
 		ZESTY = { size = 1.1, view = { 0.95, -0.9, -2.1, 10, -18, -8 }, grip = { 0, 0, 0, 0, 0, 0 }, use = "eat" },
 		SCISSORS = { size = 1.1, view = { 0.95, -0.85, -2.0, 5, 8, 0 }, grip = { 0, 0, 0, 0, 0, 0 }, use = "snip" },
 		ALARM = { size = 0.85, view = { 0.95, -0.85, -2.1, 0, -20, 0 }, grip = { 0, 0, 0, 0, 0, 0 }, use = "drop" },
+		NOTEBOOK = { size = 1.3, view = { 0.9, -0.85, -2.1, -8, -18, 4 }, grip = { 0, 0, 0, 0, 0, 0 }, use = "show", holdOnly = true },
 	},
 }
 
@@ -685,6 +690,11 @@ GameConfig.NPC = {
 		ENRAGED_SIGHT_INTERVAL = 0.12, -- ...once enraged
 		MEMORY_SECONDS = 6, -- chases last-known position this long after losing sight
 		CATCH_DISTANCE = 4,
+
+		-- ----- aggravated: once a BSODA stun wears off -----
+		AGGRAVATED_FACE = "", -- Image id his face Decal switches to ("" = keep his normal face)
+		AGGRAVATED_DASH_MULT = 1.4, -- how much faster he dashes while aggravated
+		AGGRAVATED_SECONDS = 0, -- how long it lasts; 0 = for the rest of the run
 
 		-- ----- tight-space routing (ChatReviveAI.planDash) -----
 		-- When a wall blocks the straight dash he follows a computed route.

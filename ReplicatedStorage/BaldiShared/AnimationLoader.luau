@@ -266,9 +266,9 @@ function AnimationLoader.forCharacter(model, config)
 			local id = type(entry) == "table" and entry.Id or entry
 			if normalizeId(id) then
 				sources[name] = id -- the config wins over the rig's folder
-				if type(entry) == "table" then
-					loader.actions[name] = entry
-				end
+			end
+			if type(entry) == "table" then
+				loader.actions[name] = entry -- also applies to the rig's own animation
 			end
 		end
 	end

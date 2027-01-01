@@ -3,14 +3,17 @@
 
 	Run items live in Roblox's own backpack: every item a player carries is a
 	Tool in their Backpack (the hotbar at the bottom of the screen). Press its
-	number or click its slot to hold it; while held, click / tap or press Q
-	(the SWAP bind) to use it. ItemEconomy decides what you may carry and what
+	number or click its slot to hold it; while held, click / tap to use it. ItemEconomy decides what you may carry and what
 	using an item does; this module only makes and finds the Tools.
 
 	Holding: the Tool's Handle is the item's 3D model, so other players see it
 	in your hand with Roblox's arm-out tool pose. The first-person viewmodel
 	(item at the bottom right of the screen, bob, sway, use motions) is
 	client-side: HeldItemClient.
+
+	Collected notebooks are one extra Tool (ItemId "NOTEBOOK", HoldOnly) that
+	counts up with addNotebook. It can only be held, so tools() / equipped()
+	leave it out and it never counts toward the carry limit.
 
 	Models come from ReplicatedStorage.BaldiShared.HeldItemModels (your model
 	in BaldiAssets/HeldItems or BaldiAssets/Items, else a placeholder tinted
@@ -67,9 +70,11 @@ function HeldItems.init(ctx)
 	end
 
 	-- A ready-to-use Tool for itemId (not parented).
-	function self.makeTool(player, itemId)
+	-- color (optional) replaces the skin's color.
+	function self.makeTool(player, itemId, color)
 		local def = config.ITEMS[itemId] or {}
 		local look = lookFor(player, itemId)
+		look.color = color or look.color
 		local model = HeldItemModels.build(itemId, look)
 
 		local tool = Instance.new("Tool")
@@ -103,9 +108,9 @@ function HeldItems.init(ctx)
 		return tool
 	end
 
-	-- Every item Tool the player carries: held (in the character) first, then
-	-- the backpack.
-	function self.tools(player)
+	-- every Tool of ours the player has: held (in the character) first, then
+	-- the backpack
+	local function allTools(player)
 		local list = {}
 		local containers = {}
 		if player.Character then
@@ -125,14 +130,61 @@ function HeldItems.init(ctx)
 		return list
 	end
 
-	-- the item Tool in the player's hand, or nil
+	-- Every usable item Tool the player carries, held one first (not the
+	-- collected notebooks, which can only be held).
+	function self.tools(player)
+		local list = {}
+		for _, tool in ipairs(allTools(player)) do
+			if not tool:GetAttribute("HoldOnly") then
+				table.insert(list, tool)
+			end
+		end
+		return list
+	end
+
+	-- true if the player has any Tool of ours, collected notebooks included
+	function self.hasAny(player)
+		return #allTools(player) > 0
+	end
+
+	-- One more collected notebook: adds the player's notebook Tool, or counts
+	-- it up. color = the cover color of the notebook they just collected.
+	function self.addNotebook(player, color)
+		local tool = nil
+		for _, other in ipairs(allTools(player)) do
+			if other:GetAttribute("ItemId") == "NOTEBOOK" then
+				tool = other
+				break
+			end
+		end
+		if not tool then
+			local backpack = player:FindFirstChildOfClass("Backpack")
+			if not backpack then
+				return
+			end
+			tool = self.makeTool(player, "NOTEBOOK", color)
+			tool:SetAttribute("HoldOnly", true)
+			tool:SetAttribute("Count", 0)
+			tool.ToolTip = "The notebooks you've collected this run."
+			tool.Parent = backpack
+		end
+		local count = (tool:GetAttribute("Count") or 0) + 1
+		tool:SetAttribute("Count", count)
+		tool.Name = count == 1 and "Notebook" or ("Notebooks x" .. count)
+		if color then
+			tool:SetAttribute("LookColor", color)
+			HeldItemModels.tintCover(tool, color)
+		end
+	end
+
+	-- the usable item Tool in the player's hand, or nil
 	function self.equipped(player)
 		local character = player.Character
 		if not character then
 			return nil
 		end
 		for _, child in ipairs(character:GetChildren()) do
-			if child:IsA("Tool") and child:GetAttribute("ItemId") then
+			if child:IsA("Tool") and child:GetAttribute("ItemId") and not child:GetAttribute("HoldOnly") then
 				return child
 			end
 		end
@@ -140,7 +192,7 @@ function HeldItems.init(ctx)
 	end
 
 	function self.clear(player)
-		for _, tool in ipairs(self.tools(player)) do
+		for _, tool in ipairs(allTools(player)) do
 			tool:Destroy()
 		end
 	end

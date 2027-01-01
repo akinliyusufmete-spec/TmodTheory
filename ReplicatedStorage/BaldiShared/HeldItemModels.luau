@@ -17,7 +17,11 @@
 	Where the model comes from (first match wins):
 	  1. ReplicatedStorage/BaldiAssets/HeldItems/<ID>   a model made for holding
 	  2. ReplicatedStorage/BaldiAssets/Items/<ID>       the world pickup model
-	  3. a code-built placeholder (soda can, candy bar, scissors, alarm clock)
+	  3. a code-built placeholder (soda can, candy bar, scissors, alarm clock,
+	     notebook)
+	A model with no visible part (e.g. an invisible part carrying a picture on
+	a BillboardGui) isn't 3D, so it is skipped.
+	The collected notebooks (id NOTEBOOK) also accept a model named "Notebook".
 	BaldiAssets may also sit at ReplicatedStorage/BaldiShared/BaldiAssets.
 
 	Your own models (1 or 2):
@@ -59,10 +63,15 @@ local function usable(template)
 	if not template then
 		return false
 	end
-	if template:IsA("BasePart") then
+	if template:IsA("BasePart") and template.Transparency < 1 then
 		return true
 	end
-	return template:IsA("Model") and template:FindFirstChildWhichIsA("BasePart", true) ~= nil
+	for _, d in ipairs(template:GetDescendants()) do
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			return true
+		end
+	end
+	return false
 end
 
 -- the Studio model for an item, or nil
@@ -73,7 +82,8 @@ function HeldItemModels.template(itemId)
 	end
 	for _, folderName in ipairs({ "HeldItems", "Items" }) do
 		local folder = root:FindFirstChild(folderName)
-		local template = folder and folder:FindFirstChild(itemId)
+		local template = folder and (folder:FindFirstChild(itemId)
+			or (itemId == "NOTEBOOK" and folder:FindFirstChild("Notebook")))
 		if usable(template) then
 			return template
 		end
@@ -150,6 +160,28 @@ function PLACEHOLDERS.ALARM(model, color, image)
 	part(model, "BellL", Vector3.new(0.22, 0.22, 0.22), METAL, CFrame.new(-0.22, 0.38, 0), Enum.PartType.Ball)
 	part(model, "BellR", Vector3.new(0.22, 0.22, 0.22), METAL, CFrame.new(0.22, 0.38, 0), Enum.PartType.Ball)
 	label(model, image, Vector3.new(0.42, 0.42, 0.05), CFrame.new(0, 0, 0.18))
+end
+
+-- notebook: cover toward the player, page block behind it, spine on the left
+function PLACEHOLDERS.NOTEBOOK(model, color, image)
+	part(model, "Cover", Vector3.new(0.95, 1.25, 0.05), color, CFrame.new(0, 0, 0.1))
+	part(model, "Pages", Vector3.new(0.88, 1.17, 0.15), Color3.fromRGB(245, 245, 235), CFrame.new(0.02, 0, 0))
+	part(model, "CoverBack", Vector3.new(0.95, 1.25, 0.05), color, CFrame.new(0, 0, -0.1))
+	part(model, "CoverSpine", Vector3.new(0.06, 1.25, 0.25), color:Lerp(Color3.new(0, 0, 0), 0.25), CFrame.new(-0.47, 0, 0))
+	if image and image ~= "" then
+		label(model, image, Vector3.new(0.75, 0.75, 0.05), CFrame.new(0.02, 0, 0.11))
+	else
+		part(model, "TitleCard", Vector3.new(0.6, 0.28, 0.02), Color3.fromRGB(245, 245, 235), CFrame.new(0.02, 0.25, 0.13))
+	end
+end
+
+-- Color a notebook's cover (parts named Cover / CoverBack).
+function HeldItemModels.tintCover(model, color)
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and (d.Name == "Cover" or d.Name == "CoverBack") then
+			d.Color = color
+		end
+	end
 end
 
 local function genericPlaceholder(model, color, image)
@@ -236,6 +268,9 @@ function HeldItemModels.build(itemId, look)
 		model.WorldPivot = CFrame.new()
 	end
 	prepare(model)
+	if itemId == "NOTEBOOK" and look.color then
+		HeldItemModels.tintCover(model, look.color)
+	end
 
 	-- bring the grip to the origin
 	model:PivotTo(gripFrame(model, cfg):Inverse() * model:GetPivot())

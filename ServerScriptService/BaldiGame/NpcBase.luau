@@ -271,6 +271,21 @@ function NpcBase:playAction(name)
 	self.model:SetAttribute("Action", name)
 end
 
+-- Does this character have an animation by this name (CharacterConfig, else
+-- the rig's own Animations folder)?
+function NpcBase:hasAnimation(name)
+	local entry = self.character.Animations and self.character.Animations[name]
+	if entry == false then
+		return false
+	end
+	local id = type(entry) == "table" and entry.Id or entry
+	if id ~= nil and id ~= "" then
+		return true
+	end
+	local folder = self.model:FindFirstChild("Animations") or self.humanoid:FindFirstChild("Animations")
+	return folder ~= nil and folder:FindFirstChild(name) ~= nil
+end
+
 -- End the action (only `name`, if given): it fades out, or plays to its end
 -- when its config says Finish.
 function NpcBase:endAction(name)
@@ -417,6 +432,8 @@ end
 -- only real geometry counts). The classic Baldi spray: the character can't
 -- move while sprayed, and the spray dissipates when it pins them to a wall or
 -- its lifespan runs out. Yields until the push ends.
+-- The character's Stunned animation (if it has one) loops meanwhile, and
+-- self.onBsodaEnd() (if set) runs once the stun is over.
 function NpcBase:pushBy(direction, speed, maxDuration, stopParams)
 	local flat = Vector3.new(direction.X, 0, direction.Z)
 	if flat.Magnitude < 0.01 then
@@ -425,6 +442,11 @@ function NpcBase:pushBy(direction, speed, maxDuration, stopParams)
 	local dir = flat.Unit
 	local alreadyStunned = self:isStunned()
 	self.stunnedUntil = os.clock() + maxDuration
+	self.pushCount = (self.pushCount or 0) + 1
+	local push = self.pushCount
+	if self:hasAnimation("Stunned") then
+		self:playAction("Stunned")
+	end
 	self:stopPath()
 	self.humanoid.WalkSpeed = 0
 	self.humanoid:MoveTo(self.root.Position)
@@ -456,6 +478,9 @@ function NpcBase:pushBy(direction, speed, maxDuration, stopParams)
 		if self.pushGeneration ~= generation then
 			return -- reset or parked mid-shove (round over): leave him where reset put him
 		end
+		if self.pushCount ~= push then
+			return -- a newer BSODA took over: that one releases him
+		end
 		-- pinned against a wall? the spray dissipates and lets them go
 		if stopParams and workspace:Raycast(self.root.Position, dir * 3.5, stopParams) then
 			break
@@ -466,7 +491,11 @@ function NpcBase:pushBy(direction, speed, maxDuration, stopParams)
 	end
 	self.root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
 	self.stunnedUntil = os.clock() -- release the brain now
+	self:endAction("Stunned")
 	self:applySpeed()
+	if self.onBsodaEnd then
+		self.onBsodaEnd()
+	end
 end
 
 -- ===================== sight =====================
