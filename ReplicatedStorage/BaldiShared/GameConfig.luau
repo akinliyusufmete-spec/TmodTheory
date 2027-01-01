@@ -225,6 +225,7 @@ GameConfig.HELD_ITEMS = {
 	FIRST_PERSON_DISTANCE = 1.5, -- camera within this many studs of the head = first person
 	SHOW_ARM = true, -- draw your arms in first person (false = only the item)
 	ARM_THICKNESS = 0.85, -- first-person arm width (1 = full R6 arm)
+	ARM_HEIGHT = -1, -- moves the first-person arms and item up (+) or down (-) for every item, in studs
 	VIEW_SCALE = 0.4, -- shrinks the viewmodel AND pulls it closer, so it looks the same size but pokes into walls far less
 	EQUIP_TIME = 0.2, -- seconds to raise / lower when the item changes
 	BOB = 1, -- walk bob strength (0 = off)
@@ -258,8 +259,8 @@ GameConfig.HELD_ITEMS = {
 				Inspect = "135436240622073",
 			},
 		},
-		SCISSORS = { size = 1.1, grip = { 0, 0, 0, 0, 0, 0 }, offset = { -0.2, 0.35, -0.3 }, use = "snip" },
-		ALARM = { size = 0.85, grip = { 0, 0, 0, 0, 0, 0 }, offset = { -0.2, 0.35, -0.3 }, use = "drop" },
+		SCISSORS = { size = 1.1, grip = { 0, 0, 0, 0, 0, 0 }, offset = { -0.2, 1, -0.3 }, use = "snip" },
+		ALARM = { size = 0.85, grip = { 0, 0, 0, 0, 0, 0 }, offset = { -0.2, 1, -0.3 }, use = "drop" },
 		NOTEBOOK = {
 			size = 1.3,
 			grip = { 0, 0, 0, 0, 0, 0 },

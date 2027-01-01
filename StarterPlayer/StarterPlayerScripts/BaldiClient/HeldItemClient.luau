@@ -290,7 +290,7 @@ function HeldItemClient.init(ctx)
 	-- where the rig's head sits relative to the camera (studs)
 	local function offsetOf(itemId)
 		local v = itemCfg(itemId).offset or {}
-		return CFrame.new((v[1] or 0) * SCALE, (v[2] or 0) * SCALE, (v[3] or 0) * SCALE)
+		return CFrame.new((v[1] or 0) * SCALE, ((v[2] or 0) + (cfg.ARM_HEIGHT or 0)) * SCALE, (v[3] or 0) * SCALE)
 	end
 
 	-- a motion CFrame in unscaled studs -> viewmodel scale
