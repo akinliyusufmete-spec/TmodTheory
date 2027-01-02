@@ -9,11 +9,13 @@
 	   game needs them directly under StarterGui: scripts find a screen by name
 	   in PlayerGui, and Roblox re-creates a folder on every respawn, which would
 	   reset the HUD even on screens with ResetOnSpawn off.
-	2. Drops what only the editor needs (the archive, the animation plugin's
-	   saves, the prop gallery), so live servers don't hold it in memory.
+	2. Drops what only the editor needs (the archive, the animation editors'
+	   saves, the prop gallery), so live servers don't hold it in memory and
+	   players don't download it.
 ]]
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local StarterGui = game:GetService("StarterGui")
 
@@ -65,6 +67,13 @@ function PrepareServer.run()
 		local folder = ServerStorage:FindFirstChild(name)
 		if folder then
 			folder:Destroy()
+		end
+	end
+
+	-- the animation editor keeps its saves inside the rigs
+	for _, d in ipairs(ReplicatedStorage:GetDescendants()) do
+		if d.Name == "AnimSaves" then
+			d:Destroy()
 		end
 	end
 

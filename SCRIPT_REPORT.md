@@ -56,6 +56,8 @@ Nothing is deleted.
 
 The first two are about 2,800 of the 3,863 instances in ReplicatedStorage.
 
+`miscmodels` is now in `ServerStorage.Archive`. The other three stay where you edit them, and the running server drops them when it starts (`Core/PrepareServer`). Pieces of `Workspace.Assets` within 1,200 studs of the world's center are kept, so a prop you drag into the school doesn't disappear.
+
 ## New layout
 
 ```text
@@ -101,7 +103,7 @@ StarterPlayerScripts
     Modifiers    ModifierClient, MaskedView and the 8 modifier features
 
 ServerStorage
-  Archive        unused scripts, old backups, animation saves, miscmodels, and a full backup from before this change
+  Archive        unused scripts, old backups, miscmodels, and a backup of every script and screen from before this change
 ```
 
 The StarterGui folders are for editing only. When a server starts, `PrepareServer` lifts the screens back out of the folders, because Roblox re-creates foldered screens on every respawn and that would reset the HUD.
