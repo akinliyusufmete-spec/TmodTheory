@@ -58,6 +58,15 @@ The first two are about 2,800 of the 3,863 instances in ReplicatedStorage.
 
 `miscmodels` is now in `ServerStorage.Archive`. The other three stay where you edit them, and the running server drops them when it starts (`Core/PrepareServer`). Pieces of `Workspace.Assets` within 1,200 studs of the world's center are kept, so a prop you drag into the school doesn't disappear.
 
+## Result, measured in playtests
+
+| Instances while the game runs | Before | After |
+|---|---|---|
+| ReplicatedStorage (sent to every player) | 3,917 | 1,103 |
+| ServerStorage, including the school before the first run | 18,259 | 3,473 |
+
+Tested: start-up, respawn, the menu, the modifier panel, a run with every modifier on, a notebook minigame, the chain accessory, and Chain and Beans with `MATCH.STUDIO_TEST` on. No new errors.
+
 ## New layout
 
 ```text
