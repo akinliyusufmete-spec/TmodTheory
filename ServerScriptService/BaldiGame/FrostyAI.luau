@@ -344,15 +344,15 @@ function FrostyAI.init(ctx, opts)
 		if trap.kind == "SlowMachiner3000" then
 			local seconds = cfg.FROST_SECONDS or 6
 			ctx.remotes.SpeedDebuff:FireClient(player, seconds, 1 - (cfg.FROST_SLOW or 0.6),
-				"Frozen by a SlowMachiner 3000!")
+				"Frosty's traps slowed you down.")
 			frostOver(player, seconds)
 			base:say("Freeze", { target = player, force = true })
 		elseif trap.kind == "EnergyDrainer40" then
 			ctx.remotes.Exhausted:FireClient(player, cfg.EXHAUST_SECONDS or 7, cfg.DRAIN_TO or 10,
 				1 - (cfg.EXHAUST_REGEN_CUT or 0.8))
-			ctx.remotes.PickupFailed:FireClient(player, "An EnergyDrainer-40 drained your stamina!")
+			ctx.remotes.PickupFailed:FireClient(player, "Frosty's traps drained your stamina.")
 		elseif trap.kind == "BEARTrapper" then
-			ctx.remotes.PickupFailed:FireClient(player, "A BEARTrapper! Pry it open!")
+			ctx.remotes.PickupFailed:FireClient(player, "Frosty's traps got you stuck.")
 			bearTrap(player, hrp)
 		end
 	end
