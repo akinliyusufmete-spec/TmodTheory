@@ -96,7 +96,7 @@ local ctx = {
 RemoteSetup.init(ctx)
 VoicelineService.init(ctx) -- before the NPCs, which talk through it
 MapResolver.resolve(ctx)
-DoorService.init(ctx) -- syncs tagged doors' CanQuery to their "Open" attribute (sight blocking)
+DoorService.init(ctx) -- doors tagged "BaldiDoor": open on touch, block NPC sight while shut
 if ServerFeatures.needsMaze(GameConfig) then
 	require(engine.Multiplayer.MazeArena).init(ctx) -- the Multiplied arena (built lazily on first use)
 end
