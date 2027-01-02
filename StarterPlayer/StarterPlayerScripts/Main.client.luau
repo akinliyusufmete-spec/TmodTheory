@@ -28,8 +28,8 @@ do
 end
 
 local shared = ReplicatedStorage:WaitForChild("BaldiShared")
-local config = require(shared:WaitForChild("GameConfig"))
-local assets = require(shared:WaitForChild("AssetConfig"))
+local config = require(shared:WaitForChild("Config"):WaitForChild("GameConfig"))
+local assets = require(shared:WaitForChild("Config"):WaitForChild("AssetConfig"))
 
 local remotesFolder = ReplicatedStorage:WaitForChild(config.REMOTES_FOLDER)
 local remotes = {}
@@ -48,42 +48,51 @@ local ctx = {
 -- the shared controllers: a sibling folder of this bootstrap
 local BaldiClient = script.Parent:WaitForChild("BaldiClient")
 
+-- Folder.Module inside BaldiClient; controllers are registered by module name.
 -- UiFx first: every controller below drives a StarterGui screen through it
 local INIT_ORDER = {
-	"UiFx",
-	"SoundController",
-	"InputHandler",
-	"DeviceUi", -- sizes every screen for this device (+ gamepad menus); before anything animates
-	"NpcAnimatorClient",
-	"CosmeticState",
-	"ChainManager", -- swinging chains on every ChainAnchor (shop accessories)
-	"NotebookSkinner",
-	"HudController",
-	"StaminaController",
-	"ItemUseClient",
-	"HeldItemClient", -- the 3D item in your hands (first-person viewmodel + arm pose); after ItemUseClient
-	"VendingMachineUI",
-	"DetentionOverlay",
-	"FrostyVignette",
-	"SilverMinigame",
-	"ChainMinigame",
-	"BeansGumClient",
-	"NotebookMinigame",
-	"SequenceMinigame",
-	"MathMinigame",
-	"MemoryMinigame",
-	"ChaseTension",
-	"GuyRevealFlash",
-	"VoicelineController", -- NPC subtitles (HyperText); after NpcAnimatorClient for line emotes
-	"ModifierClient", -- in-run modifier effects (camera passes, PostEffects); after the HUD/stamina it touches
-	"KeystrokesController",
-	"ModifierMenuController", -- the pre-run modifier panel; MenuController's Play opens it
-	"MenuController",
+	"Core.UiFx",
+	"Core.SoundController",
+	"Core.InputHandler",
+	"Core.DeviceUi", -- sizes every screen for this device (+ gamepad menus); before anything animates
+	"Effects.NpcAnimatorClient",
+	"Items.CosmeticState",
+	"Items.ChainManager", -- swinging chains on every ChainAnchor (shop accessories)
+	"Items.NotebookSkinner",
+	"Hud.HudController",
+	"Hud.StaminaController",
+	"Items.ItemUseClient",
+	"Items.HeldItemClient", -- the 3D item in your hands (first-person viewmodel + arm pose); after ItemUseClient
+	"Hud.VendingMachineUI",
+	"Hud.DetentionOverlay",
+	"Hud.FrostyVignette",
+	"Minigames.SilverMinigame",
+	"Minigames.ChainMinigame",
+	"Minigames.BeansGumClient",
+	"Minigames.NotebookMinigame",
+	"Minigames.SequenceMinigame",
+	"Minigames.MathMinigame",
+	"Minigames.MemoryMinigame",
+	"Effects.ChaseTension",
+	"Effects.GuyRevealFlash",
+	"Hud.VoicelineController", -- NPC subtitles (HyperText); after NpcAnimatorClient for line emotes
+	"Modifiers.ModifierClient", -- in-run modifier effects (camera passes, PostEffects); after the HUD/stamina it touches
+	"Hud.KeystrokesController",
+	"Menu.ModifierMenuController", -- the pre-run modifier panel; MenuController's Play opens it
+	"Menu.MenuController",
 }
 
-for _, moduleName in ipairs(INIT_ORDER) do
-	local module = require(BaldiClient:WaitForChild(moduleName))
-	ctx.controllers[moduleName] = module.init(ctx)
+-- Minigames of characters that aren't on every server: the server's Main sets
+-- these attributes before it creates the remotes awaited above
+local NEEDS = { ChainMinigame = "UsesChain", BeansGumClient = "UsesBeans" }
+
+for _, path in ipairs(INIT_ORDER) do
+	local folderName, moduleName = string.match(path, "^(%w+)%.(%w+)$")
+	local need = NEEDS[moduleName]
+	if not need or ReplicatedStorage:GetAttribute(need) ~= false then
+		local module = require(BaldiClient:WaitForChild(folderName):WaitForChild(moduleName))
+		ctx.controllers[moduleName] = module.init(ctx)
+	end
 end
 
 print("[Tmod] Client ready.")

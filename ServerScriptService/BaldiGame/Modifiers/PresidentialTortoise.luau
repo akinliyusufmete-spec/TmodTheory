@@ -22,7 +22,7 @@
 local Players = game:GetService("Players")
 local Debris = game:GetService("Debris")
 
-local TortoiseAI = require(script.Parent.Parent.TortoiseAI)
+local TortoiseAI = require(script.Parent.Parent.Npcs.TortoiseAI)
 
 local PresidentialTortoise = {}
 

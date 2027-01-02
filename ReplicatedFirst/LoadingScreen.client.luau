@@ -255,8 +255,9 @@ for _, service in ipairs({
 end
 
 local shared = game:GetService("ReplicatedStorage"):FindFirstChild("BaldiShared")
+local configs = shared and shared:FindFirstChild("Config")
 for _, name in ipairs({ "CharacterConfig", "AssetConfig", "GameConfig" }) do
-	local module = shared and shared:FindFirstChild(name)
+	local module = configs and configs:FindFirstChild(name)
 	if module then
 		local ok, config = pcall(require, module)
 		if ok then

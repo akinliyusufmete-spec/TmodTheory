@@ -18,7 +18,7 @@
 	The clone:
 	  - a Clone() of that model or the live character, named StillYouClone, on this client
 	    only (nothing replicates). Where it lives:
-	      * normally inside BaldiClient.MaskedView: a full-screen
+	      * normally inside BaldiClient.Modifiers.MaskedView: a full-screen
 	        ViewportFrame lined up with the world camera, lit by its own
 	        VIEW_AMBIENT / VIEW_LIGHT_COLOR / VIEW_LIGHT_DIRECTION and never
 	        touched by Lighting post effects. Walls still hide it, per pixel,
@@ -38,7 +38,7 @@
 	    animations would show nothing. A stray part that isn't jointed to the
 	    root is anchored on its own so it can't fall away.
 	  - CanCollide / CanTouch / CanQuery off (the camera never pops on it)
-	  - colours inverted with BaldiShared.ColorInverter: every BasePart and
+	  - colours inverted with BaldiShared.Modules.ColorInverter: every BasePart and
 	    BodyColors, including parts that load in later. Clothing, decals,
 	    SurfaceAppearance and textured MeshParts keep their colours (their
 	    tints multiply with a texture, so inverting white would make them
@@ -71,8 +71,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Lighting = game:GetService("Lighting")
 
-local ColorInverter = require(ReplicatedStorage:WaitForChild("BaldiShared"):WaitForChild("ColorInverter"))
-local MaskedView = require(script.Parent.Parent:WaitForChild("MaskedView"))
+local ColorInverter = require(ReplicatedStorage:WaitForChild("BaldiShared"):WaitForChild("Modules"):WaitForChild("ColorInverter"))
+local MaskedView = require(script.Parent:WaitForChild("MaskedView"))
 
 local StillYou = {}
 

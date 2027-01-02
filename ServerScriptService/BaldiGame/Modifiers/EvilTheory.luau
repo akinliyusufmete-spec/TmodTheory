@@ -69,7 +69,7 @@ end
 
 local function createTwins(env, roster)
 	local ctx = env.ctx
-	local engine = script.Parent.Parent -- BaldiGame
+	local npcModules = script.Parent.Parent.Npcs
 	local suffix = env.def.SUFFIX or "Evil"
 	for _, source in ipairs(SOURCES) do
 		local wanted = false
@@ -80,12 +80,12 @@ local function createTwins(env, roster)
 		end
 		if wanted and not attempted[source.module] then
 			attempted[source.module] = true
-			local original = engine:FindFirstChild(source.module)
+			local original = npcModules:FindFirstChild(source.module)
 			if original and original:IsA("ModuleScript") then
 				local ok, err = pcall(function()
 					local copy = original:Clone()
 					copy.Name = source.module .. suffix
-					copy.Parent = engine -- beside the original: its sibling requires resolve
+					copy.Parent = npcModules -- beside the original: its sibling requires resolve
 					local module = require(copy)
 					module.init(ctx, { suffix = suffix, spawnOffset = env.def.SPAWN_OFFSET })
 				end)

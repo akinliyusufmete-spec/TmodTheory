@@ -8,13 +8,13 @@
 	optional hanging item below them (any other parts), and optionally a Handle
 	with a ChainAnchor Attachment.
 
-	It builds:
-	  ReplicatedStorage.Accessories.<SHOP_NAME>  Accessory the server puts on the
+	It builds, in ReplicatedStorage.BaldiShared.BaldiAssets:
+	  BaldiAssets.Accessories.<SHOP_NAME>  Accessory the server puts on the
 	      character: an invisible Handle with ChainAnchor (attributes Links,
 	      Spacing, Tip) and a <WEAR_ATTACHMENT> at the anchor. The static links
 	      and tip are removed from it; the client simulates them instead.
-	  ReplicatedStorage.ChainLink                one link, joints removed
-	  ReplicatedStorage.ChainTips.<TIP_NAME>     the hanging item, if any, its
+	  BaldiAssets.ChainLink                one link, joints removed
+	  BaldiAssets.ChainTips.<TIP_NAME>     the hanging item, if any, its
 	      pivot at the point where it hangs from the last link
 	The source is moved to ServerStorage so it doesn't sit in the map (and get
 	its own chain) during play.
@@ -31,6 +31,7 @@ local WEAR_ATTACHMENT = "WaistFrontAttachment"
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
+local chainAssets = ReplicatedStorage.BaldiShared.BaldiAssets
 local ChangeHistoryService = game:GetService("ChangeHistoryService")
 
 local SOURCE = nil
@@ -142,10 +143,10 @@ local top = links[1].Position + Vector3.yAxis * spacing / 2
 local bottom = links[#links].Position - Vector3.yAxis * spacing / 2
 
 -- 3. the link template
-replace(ReplicatedStorage, "ChainLink", stripped(links[1])).Transparency = 0
+replace(chainAssets, "ChainLink", stripped(links[1])).Transparency = 0
 
 -- 4. the tip, pivoted where it hangs from the last link
-local tips = folder(ReplicatedStorage, "ChainTips")
+local tips = folder(chainAssets, "ChainTips")
 local tipName = ""
 if #tipParts > 0 then
 	local model = Instance.new("Model")
@@ -204,7 +205,7 @@ wear.Name = WEAR_ATTACHMENT
 wear.Parent = handle
 wear.CFrame = CFrame.new(anchor.Position)
 
-replace(folder(ReplicatedStorage, "Accessories"), SHOP_NAME, accessory)
+replace(folder(chainAssets, "Accessories"), SHOP_NAME, accessory)
 
 -- 8. park the source outside the map
 if not SOURCE:IsDescendantOf(ServerStorage) then

@@ -21,7 +21,7 @@
 local Players = game:GetService("Players")
 
 -- this feature lives in BaldiGame/Modifiers; the roster helper is one level up
-local NpcRoster = require(script.Parent.Parent.NpcRoster)
+local NpcRoster = require(script.Parent.Parent.Npcs.NpcRoster)
 
 local GrandBully = {}
 

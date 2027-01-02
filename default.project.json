@@ -20,10 +20,6 @@
         "$path": "ReplicatedStorage/BaldiShared",
         "$ignoreUnknownInstances": true
       },
-      "EzUISprings": {
-        "$path": "ReplicatedStorage/EzUISprings",
-        "$ignoreUnknownInstances": true
-      },
       "Packages": {
         "$path": "ReplicatedStorage/Packages",
         "$ignoreUnknownInstances": true

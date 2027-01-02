@@ -1,6 +1,6 @@
 -- Applies AssetConfig.WORLD_SOUNDS to the map's Sound objects. Each key is
 -- matched by the Sound's ORIGINAL id, so it works on any copy of the map.
-local AssetConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("BaldiShared"):WaitForChild("AssetConfig"))
+local AssetConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("BaldiShared"):WaitForChild("Config"):WaitForChild("AssetConfig"))
 local W = AssetConfig.WORLD_SOUNDS or {}
 
 local ORIGINAL = {

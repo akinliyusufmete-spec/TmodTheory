@@ -61,12 +61,22 @@ This repository keeps only the **123 scripts that are used**. The other 61 have 
 
 `tools/verify.py` checks only the used rows.
 
+## Where things live
+
+[SCRIPT_REPORT.md](SCRIPT_REPORT.md) shows the folder layout and lists which scripts run in the game.
+
+Three rules keep it working:
+
+- **New module:** put it in the folder that fits and add it to the init list in the matching `Main`. Client modules are listed as `Folder.Module`.
+- **StarterGui folders** are only for editing. `Core/PrepareServer` lifts every screen out of them when a server starts, so scripts keep finding screens by name directly in PlayerGui.
+- **Switched-off features** (multiplayer, the maze mode, Chain and Beans) are not loaded. `Core/ServerFeatures` decides from `GameConfig`, so turning a setting on brings the feature back.
+
 ## Rojo (scripts only)
 
 `default.project.json` syncs **only scripts**. It covers 120 of the 123 scripts, in these places:
 
 - `ReplicatedFirst.LoadingScreen`
-- `ReplicatedStorage.BaldiShared`, `EzUISprings` and `Packages`
+- `ReplicatedStorage.BaldiShared` and `Packages` (with `EzUISprings`)
 - `ServerScriptService.Main`, `WorldSoundApplier` and `BaldiGame`
 - `StarterPlayer.StarterPlayerScripts.Main` and `BaldiClient`
 
@@ -74,9 +84,9 @@ Every node in the project sets `$ignoreUnknownInstances: true`. Every synced fol
 `init.meta.json` with `{"ignoreUnknownInstances": true}`. Because of this, Rojo **never deletes
 anything that is in Studio but not in this repo**. That includes:
 
-- `ReplicatedStorage.BaldiShared.BaldiAssets`, with `Npcs`, `Items` and `Traps`
+- `ReplicatedStorage.BaldiShared.BaldiAssets`, with the NPC rigs, items, traps, accessories and chain parts
 - `ReplicatedFirst.LoadingScreen.LoadingGui`, and all UI, models, sounds and other services
-- the Studio-only modules `Packages.README`, `BaldiGame.NpcAnimator`, `BaldiGame.WaypointGraph` and `BaldiClient.UiKit`
+- the Studio-only module `Packages.README` (the licence notice), and everything in `ServerStorage.Archive`
 
 `Workspace` is **not synced**. Its 3 scripts sit inside models and parts that have siblings with the
 same name, so Rojo could not match them to the right instance. Edit those scripts in Studio.

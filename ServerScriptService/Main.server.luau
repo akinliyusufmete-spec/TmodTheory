@@ -10,8 +10,11 @@
 
 	Builds the shared context table and initializes every system in dependency
 	order:
-	  config/assets -> remotes -> map -> NPCs -> economy/detention/
+	  prepare -> config/assets -> remotes -> map -> NPCs -> economy/detention/
 	  notebooks/exit -> GameManager (last) -> MatchServer -> HubTravel
+
+	Features that are switched off (multiplayer, the maze mode, Chain and Beans)
+	aren't loaded at all: see ServerFeatures.
 
 	Same build, two behaviors at runtime: on a normal/public server it runs the
 	solo game; on a reserved server (the match place, launched by the Hub)
@@ -19,41 +22,59 @@
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
 
 local shared = ReplicatedStorage:WaitForChild("BaldiShared")
-local GameConfig = require(shared:WaitForChild("GameConfig"))
-local AssetConfig = require(shared:WaitForChild("AssetConfig"))
+local GameConfig = require(shared:WaitForChild("Config"):WaitForChild("GameConfig"))
+local AssetConfig = require(shared:WaitForChild("Config"):WaitForChild("AssetConfig"))
 
 -- the shared engine: a sibling folder of this bootstrap (was script.Parent when
 -- this Script lived inside BaldiGame; now resolve it by name)
 local engine = script.Parent:WaitForChild("BaldiGame")
 
-local RemoteSetup = require(engine.RemoteSetup)
-local VoicelineService = require(engine.VoicelineService)
-local MapResolver = require(engine.MapResolver)
-local MazeArena = require(engine.MazeArena)
-local MatchMap = require(engine.MatchMap)
-local PlayerProfiles = require(engine.PlayerProfiles)
-local DoorService = require(engine.DoorService)
-local ChatReviveAI = require(engine.ChatReviveAI)
-local LpAI = require(engine.LpAI)
-local FrostyAI = require(engine.FrostyAI)
-local SilverAI = require(engine.SilverAI)
-local SweeperAI = require(engine.SweeperAI)
-local GuyAI = require(engine.GuyAI)
-local ChainAI = require(engine.ChainAI)
-local BeansAI = require(engine.BeansAI)
-local DetentionSystem = require(engine.DetentionSystem)
-local ItemEconomy = require(engine.ItemEconomy)
-local HeldItems = require(engine.HeldItems)
-local NotebookSpawner = require(engine.NotebookSpawner)
-local ModifierService = require(engine.ModifierService)
-local ExitDoorManager = require(engine.ExitDoorManager)
-local GameManager = require(engine.GameManager)
-local MatchServer = require(engine.MatchServer)
-local HubTravel = require(engine.HubTravel)
-local Badges = require(engine.Badges)
-local AvatarAccessories = require(engine.AvatarAccessories)
+-- lift the screens out of their StarterGui folders and drop editor-only content;
+-- before anything else, so the first player already gets the finished StarterGui
+require(engine.Core.PrepareServer).run()
+
+local ServerFeatures = require(engine.Core.ServerFeatures)
+local isMatchServer = ServerFeatures.isMatchServer(GameConfig)
+local usesChain = ServerFeatures.needsNpc(GameConfig, "Chain")
+local usesBeans = ServerFeatures.needsNpc(GameConfig, "Beans")
+-- the client's Main reads these to skip the two minigames that go with them
+ReplicatedStorage:SetAttribute("UsesChain", usesChain)
+ReplicatedStorage:SetAttribute("UsesBeans", usesBeans)
+for screenName, used in pairs({ ChainShackleGui = usesChain, BeansGumGui = usesBeans }) do
+	local screen = StarterGui:FindFirstChild(screenName)
+	if screen and not used then
+		screen:Destroy()
+	end
+end
+
+-- Core
+local RemoteSetup = require(engine.Core.RemoteSetup)
+local PlayerProfiles = require(engine.Core.PlayerProfiles)
+local GameManager = require(engine.Core.GameManager)
+local Badges = require(engine.Core.Badges)
+-- Map
+local MapResolver = require(engine.Map.MapResolver)
+local DoorService = require(engine.Map.DoorService)
+local ExitDoorManager = require(engine.Map.ExitDoorManager)
+-- Npcs
+local VoicelineService = require(engine.Npcs.VoicelineService)
+local DetentionSystem = require(engine.Npcs.DetentionSystem)
+local ChatReviveAI = require(engine.Npcs.ChatReviveAI)
+local LpAI = require(engine.Npcs.LpAI)
+local FrostyAI = require(engine.Npcs.FrostyAI)
+local SilverAI = require(engine.Npcs.SilverAI)
+local SweeperAI = require(engine.Npcs.SweeperAI)
+local GuyAI = require(engine.Npcs.GuyAI)
+-- Items
+local ItemEconomy = require(engine.Items.ItemEconomy)
+local HeldItems = require(engine.Items.HeldItems)
+local NotebookSpawner = require(engine.Items.NotebookSpawner)
+local AvatarAccessories = require(engine.Items.AvatarAccessories)
+-- Modifiers
+local ModifierService = require(engine.Modifiers.ModifierService)
 
 local ctx = {
 	config = GameConfig,
@@ -76,8 +97,13 @@ RemoteSetup.init(ctx)
 VoicelineService.init(ctx) -- before the NPCs, which talk through it
 MapResolver.resolve(ctx)
 DoorService.init(ctx) -- syncs tagged doors' CanQuery to their "Open" attribute (sight blocking)
-MazeArena.init(ctx) -- the Multiplied arena (built lazily on first use)
-MatchMap.init(ctx) -- the big multiplayer map (parked in ServerStorage until a match)
+if ServerFeatures.needsMaze(GameConfig) then
+	require(engine.Multiplayer.MazeArena).init(ctx) -- the Multiplied arena (built lazily on first use)
+end
+if isMatchServer or workspace:FindFirstChild(GameConfig.MATCH.MAP_NAME) then
+	-- the big multiplayer map (parked in ServerStorage until a match)
+	require(engine.Multiplayer.MatchMap).init(ctx)
+end
 PlayerProfiles.init(ctx) -- persistence: wins, unlocks, times, binds
 AvatarAccessories.init(ctx) -- wears equipped shop accessories (reads ctx.profiles)
 
@@ -93,8 +119,14 @@ FrostyAI.init(ctx)
 SilverAI.init(ctx)
 SweeperAI.init(ctx) -- Guidelines + Sai
 GuyAI.init(ctx) -- the mimic
-ChainAI.init(ctx) -- the shackler (Multiplayer/MATCH only; parked elsewhere)
-BeansAI.init(ctx) -- the gum-spitter (Multiplayer/MATCH only; parked elsewhere)
+-- Chain (the shackler) and Beans (the gum-spitter) are only in the multiplayer
+-- match: a server that can't play it doesn't spawn them
+if usesChain then
+	require(engine.Npcs.ChainAI).init(ctx)
+end
+if usesBeans then
+	require(engine.Npcs.BeansAI).init(ctx)
+end
 
 HeldItems.init(ctx) -- the item in your hand (third person); before ItemEconomy, which drives it
 ItemEconomy.init(ctx)
@@ -102,8 +134,12 @@ NotebookSpawner.init(ctx)
 ModifierService.init(ctx) -- after the NPCs/economy its features hook into; before GameManager drives it
 ExitDoorManager.init(ctx)
 GameManager.init(ctx)
-MatchServer.init(ctx) -- after GameManager: seats a Hub-launched party (synced start)
-HubTravel.init(ctx) -- the menu's MULTIPLAYER button: teleport solo players to the Hub
+if isMatchServer then
+	require(engine.Multiplayer.MatchServer).init(ctx) -- after GameManager: seats a Hub-launched party (synced start)
+end
+if GameConfig.MULTIPLAYER_ENABLED ~= false then
+	require(engine.Multiplayer.HubTravel).init(ctx) -- the menu's MULTIPLAYER button: teleport solo players to the Hub
+end
 Badges.init(ctx) -- awards the badges (GameConfig.BADGES); last, it reads profiles + the round
 
 
